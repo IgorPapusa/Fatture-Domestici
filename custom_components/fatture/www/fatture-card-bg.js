@@ -51,6 +51,18 @@ class FattureCardBg extends HTMLElement {
         }
         button.pay { background: linear-gradient(135deg, #22c55e, #15803d); box-shadow: 0 4px 12px rgba(34,197,94,.3); }
         button.ref { background: rgba(255,255,255,.12); }
+        .wz-bar { display: flex; gap: 6px; margin-bottom: 14px; }
+        .wz-bar div { flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,.15); }
+        .wz-bar div.on { background: #60a5fa; }
+        .wz-title { font-size: 13px; color: rgba(255,255,255,.6); margin-bottom: 4px; }
+        .wz-q { font-size: 20px; font-weight: 800; color: #fff; margin-bottom: 14px; }
+        .cats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+        .cats button { background: rgba(255,255,255,.07); border: 1.5px solid rgba(255,255,255,.15); padding: 12px 8px; }
+        .cats button.sel { border-color: #60a5fa; background: rgba(96,165,250,.18); }
+        .opz { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .opz button { background: rgba(255,255,255,.07); border: 1.5px solid rgba(255,255,255,.15); padding: 12px; }
+        .opz button.sel { border-color: #4ade80; background: rgba(74,222,128,.15); }
+        .wz-nav { display: flex; justify-content: space-between; gap: 8px; margin-top: 16px; }
         .ov { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; z-index: 99; padding: 16px; box-sizing: border-box; }
         .ov.open { display: flex; }
         .box { width: 100%; max-width: 420px; max-height: 90vh; overflow: auto; background: #0f2a4a; border-radius: 18px; padding: 16px; border: 1.5px solid rgba(251,146,60,.45); box-sizing: border-box; }
@@ -65,6 +77,7 @@ class FattureCardBg extends HTMLElement {
       <ha-card>
         <div class="top"><div class="title">Fatture</div><button class="ref" id="ref">Aggiorna</button></div>
         <div class="tot" id="tot"></div>
+        <button class="pay" id="nuova" style="width:100%;margin-bottom:12px;padding:12px">+ Nuova fattura</button>
         <div class="filters">
           <input class="wide" id="q" type="search" placeholder="Cerca fattura…">
           <select id="fcat"><option value="">Tutte le categorie</option></select>
@@ -80,7 +93,10 @@ class FattureCardBg extends HTMLElement {
       </ha-card>
       <div class="ov" id="ov">
         <div class="box">
-          <h3>Modifica fattura</h3>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+            <h3 id="e_titolo" style="margin:0">Modifica fattura</h3>
+            <button id="e_del" style="background:rgba(248,113,113,.18);color:#f87171;border:1.5px solid rgba(248,113,113,.6);padding:8px 12px">Elimina</button>
+          </div>
           <label>Categoria</label><input id="e_cat">
           <label>Periodo</label><input id="e_per">
           <label>Importo (€)</label><input id="e_imp" type="number" step="0.01">
@@ -94,11 +110,29 @@ class FattureCardBg extends HTMLElement {
             <button class="pay" id="e_ok">Salva</button>
           </div>
         </div>
+      </div>
+      <div class="ov" id="wz">
+        <div class="box">
+          <div class="wz-bar" id="wz_bar"></div>
+          <div class="wz-title" id="wz_t"></div>
+          <div class="wz-q" id="wz_q"></div>
+          <div id="wz_body"></div>
+          <div class="wz-nav">
+            <button class="sec" id="wz_back">Indietro</button>
+            <button class="pay" id="wz_next">Avanti</button>
+          </div>
+          <div class="wz-nav"><button class="sec" id="wz_x" style="width:100%">Annulla</button></div>
+        </div>
       </div>`;
     const r = this._root;
     r.getElementById('ref').onclick = () => this._load();
     r.getElementById('e_no').onclick = () => this._chiudi();
     r.getElementById('e_ok').onclick = () => this._salva();
+    r.getElementById('e_del').onclick = () => this._elimina();
+    r.getElementById('nuova').onclick = () => this._nuova();
+    r.getElementById('wz_back').onclick = () => this._wzIndietro();
+    r.getElementById('wz_next').onclick = () => this._wzAvanti();
+    r.getElementById('wz_x').onclick = () => this._wzChiudi();
     ['q','fcat','fstato','fmese','fanno'].forEach((id) => {
       r.getElementById(id).addEventListener(id === 'q' ? 'input' : 'change', () => this._draw());
     });
@@ -117,7 +151,7 @@ class FattureCardBg extends HTMLElement {
       this._riempiFiltri();
       this._draw();
     } catch (e) {
-      this._root.getElementById('list').textContent = 'Errore: ' + e.message;
+      this._root.getElementById('list').textContent = 'Errore: ' + this._dettaglio(e);
     }
   }
 
@@ -135,6 +169,15 @@ class FattureCardBg extends HTMLElement {
     const attuale = sel.value;
     sel.innerHTML = `<option value="">${vuoto}</option>` + options.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
     sel.value = attuale;
+  }
+
+  _dettaglio(e) {
+    if (!e) return 'errore sconosciuto';
+    if (typeof e === 'string') return e;
+    if (e.message) return e.message;
+    if (e.error && e.error.message) return e.error.message;
+    if (e.status_code || e.status) return 'codice ' + (e.status_code || e.status) + ' dal server';
+    try { return JSON.stringify(e); } catch (x) { return 'errore del server'; }
   }
 
   _euro(x) {
@@ -190,7 +233,7 @@ class FattureCardBg extends HTMLElement {
     }).join('') || '<div class="sub">Nessuna fattura con questi filtri</div>';
     r.getElementById('list').innerHTML = html;
 
-    r.querySelectorAll('button.pay').forEach((b) => {
+    r.querySelectorAll('#list button.pay').forEach((b) => {
       b.onclick = (ev) => { ev.stopPropagation(); this._paga(b.dataset.nr, b.dataset.txt, b); };
     });
     r.querySelectorAll('.row[data-nr]').forEach((row) => {
@@ -199,11 +242,156 @@ class FattureCardBg extends HTMLElement {
   }
 
 
+  _nuova() {
+    this._wzApri();
+  }
+
+  _wzCategorie() {
+    const pred = ['Luce','Gas','Acqua','Tari','Scuola Alessio','Scuola Andreas','Bollo Auto','Revisione Auto','Assicurazioni Auto','Lavori Auto'];
+    const dati = (this._fatture || []).map((f) => f.categoria).filter(Boolean);
+    return [...new Set([...pred, ...dati])];
+  }
+
+  _wzApri() {
+    this._wz = { step: 0, dati: { stato: 'Da Pagare' } };
+    this._root.getElementById('wz').classList.add('open');
+    this._wzRender();
+  }
+
+  _wzChiudi() {
+    this._root.getElementById('wz').classList.remove('open');
+    this._wz = null;
+  }
+
+  _wzIndietro() {
+    if (this._wz.step > 0) { this._wzSalvaCampo(); this._wz.step--; this._wzRender(); }
+  }
+
+  _wzSalvaCampo() {
+    const b = this._root.getElementById('wz_body');
+    const el = b.querySelector('input,textarea');
+    if (el && this._wz.step !== 0 && this._wz.step !== 4) this._wz.dati[this._wz.campo] = el.value.trim();
+    if (this._wz.step === 2) this._wz.dati.importo = Number(String(this._wz.dati.importo || '0').replace(',', '.'));
+  }
+
+  async _wzAvanti() {
+    const w = this._wz;
+    const r = this._root;
+    this._wzSalvaCampo();
+    if (w.step === 0 && !w.dati.categoria) return alert('Scegli una categoria');
+    if (w.step === 1 && !w.dati.periodo) return alert('Scrivi il periodo');
+    if (w.step === 2 && !(w.dati.importo > 0)) return alert('Scrivi un importo');
+    if (w.step === 3 && !w.dati.scadenza) return alert('Scegli la scadenza');
+    if (w.step < 4) { w.step++; return this._wzRender(); }
+    // ultimo passo: salva
+    const btn = r.getElementById('wz_next');
+    btn.disabled = true;
+    try {
+      const d = w.dati;
+      const res = await this._hass.callApi('POST', 'fatture/aggiungi', {
+        categoria: d.categoria, periodo: d.periodo, importo: Number(d.importo),
+        scadenza: d.scadenza, stato: d.stato, data_pagamento: d.stato === 'Pagato' ? new Date().toISOString().slice(0,10) : null,
+        note: (d.note || '').trim(),
+      });
+      if (res && res.ok) { this._wzChiudi(); this._load(); }
+      else if (res && res.errore) alert('Errore nel file Excel: ' + res.errore);
+      else alert('Il server non ha accettato la richiesta. Controlla che Home Assistant sia stato riavviato dopo l\'ultimo aggiornamento di __init__.py.');
+    } catch (e) {
+      alert('Errore di collegamento: ' + this._dettaglio(e) + '. Riavvia Home Assistant e riprova.' + '. Riavvia Home Assistant e riprova.');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  _wzRender() {
+    const r = this._root;
+    const w = this._wz;
+    const titoli = ['Categoria', 'Periodo', 'Importo', 'Scadenza', 'Stato e note'];
+    const domande = ['Di che fattura si tratta?', 'Per quale periodo?', 'Quanto importo?', 'Quando scade?', 'Come la segno?'];
+    r.getElementById('wz_bar').innerHTML = [0,1,2,3,4].map((i) => `<div class="${i <= w.step ? 'on' : ''}"></div>`).join('');
+    r.getElementById('wz_t').textContent = `Nuova fattura · ${w.step + 1}/5 · ${titoli[w.step]}`;
+    r.getElementById('wz_q').textContent = domande[w.step];
+    r.getElementById('wz_back').style.visibility = w.step === 0 ? 'hidden' : 'visible';
+    r.getElementById('wz_next').textContent = w.step === 4 ? 'Salva' : 'Avanti';
+    const b = r.getElementById('wz_body');
+    const esc = (x) => String(x ?? '').replace(/"/g, '&quot;');
+    if (w.step === 0) {
+      w.campo = 'categoria';
+      b.innerHTML = `<div class="cats">${this._wzCategorie().map((c) =>
+        `<button class="${w.dati.categoria === c ? 'sel' : ''}" data-c="${esc(c)}">${c}</button>`).join('')}</div>`;
+      b.querySelectorAll('button[data-c]').forEach((btn) => btn.onclick = () => {
+        w.dati.categoria = btn.dataset.c;
+        b.querySelectorAll('button[data-c]').forEach((x) => x.classList.toggle('sel', x === btn));
+      });
+    } else if (w.step === 1) {
+      w.campo = 'periodo';
+      const tipi = ['Mensile','Bimestrale','Trimestrale','Semestrale','Annuale','Biennale'];
+      b.innerHTML = `<div class="cats">${tipi.map((t) =>
+        `<button data-t="${t}">${t}</button>`).join('')}</div>
+        <label style="font-size:12px;opacity:.7;display:block;margin-top:10px">Periodo (puoi modificarlo)</label>
+        <input id="wz_in" value="${esc(w.dati.periodo)}" placeholder="es. Nov 2026 oppure Dic 2026-Nov 2028">`;
+      b.querySelectorAll('button[data-t]').forEach((btn) => btn.onclick = () => {
+        const inp = r.getElementById('wz_in');
+        if (!inp.value.trim()) inp.value = btn.dataset.t;
+        else inp.value = btn.dataset.t + ' · ' + inp.value.trim();
+        w.dati.periodo = inp.value;
+        b.querySelectorAll('button[data-t]').forEach((x) => x.classList.toggle('sel', x === btn));
+      });
+    } else if (w.step === 2) {
+      w.campo = 'importo';
+      b.innerHTML = `<input id="wz_in" type="text" inputmode="decimal" value="${esc(w.dati.importo)}" placeholder="0,00">`;
+    } else if (w.step === 3) {
+      w.campo = 'scadenza';
+      b.innerHTML = `<div style="display:flex;gap:8px;align-items:center">
+          <input id="wz_in" type="date" value="${esc(w.dati.scadenza)}" style="flex:1">
+          <button class="sec" id="wz_cal" title="Apri calendario" style="font-size:20px;padding:8px 12px">📅</button>
+        </div>`;
+      r.getElementById('wz_cal').onclick = () => {
+        const inp = r.getElementById('wz_in');
+        if (inp.showPicker) { try { inp.showPicker(); return; } catch (e) {} }
+        inp.focus(); inp.click();
+      };
+    } else {
+      w.campo = 'note';
+      const st = w.dati.stato || 'Da Pagare';
+      b.innerHTML = `<div class="opz">
+          <button data-s="Da Pagare" class="${st === 'Da Pagare' ? 'sel' : ''}">Da pagare</button>
+          <button data-s="Pagato" class="${st === 'Pagato' ? 'sel' : ''}">Pagata</button>
+        </div>
+        <label style="font-size:12px;opacity:.7;display:block;margin-top:12px">Note (facoltativo)</label>
+        <textarea id="wz_in" placeholder="Inserisci note">${esc(w.dati.note)}</textarea>`;
+      b.querySelectorAll('button[data-s]').forEach((btn) => btn.onclick = () => {
+        w.dati.stato = btn.dataset.s;
+        b.querySelectorAll('button[data-s]').forEach((x) => x.classList.toggle('sel', x === btn));
+      });
+    }
+    const inp = r.getElementById('wz_in');
+    if (inp && w.campo) {
+      const v = w.dati[w.campo];
+      if (v !== undefined && v !== null) inp.value = v;
+    }
+  }
+
+  _nuovaVecchia() {
+    const r = this._root;
+    this._editNr = null;
+    r.getElementById('e_titolo').textContent = 'Nuova fattura';
+    r.getElementById('e_cat').value = '';
+    r.getElementById('e_per').value = '';
+    r.getElementById('e_imp').value = '';
+    r.getElementById('e_sca').value = '';
+    r.getElementById('e_sta').value = 'Da Pagare';
+    r.getElementById('e_dp').value = '';
+    r.getElementById('e_note').value = '';
+    r.getElementById('ov').classList.add('open');
+  }
+
   _apri(nr) {
     const f = (this._fatture || []).find((x) => String(x.nr) === String(nr));
     if (!f) return;
     this._editNr = f.nr;
     const r = this._root;
+    r.getElementById('e_titolo').textContent = 'Modifica fattura';
     r.getElementById('e_cat').value = f.categoria || '';
     r.getElementById('e_per').value = f.periodo || '';
     r.getElementById('e_imp').value = f.importo ?? '';
@@ -214,6 +402,27 @@ class FattureCardBg extends HTMLElement {
     r.getElementById('ov').classList.add('open');
   }
 
+  async _elimina() {
+    const nr = this._editNr;
+    if (nr === null || nr === undefined) return;
+    const f = (this._fatture || []).find((x) => x.nr === nr);
+    const nome = f ? `${f.categoria} · ${f.periodo}` : 'questa fattura';
+    if (!confirm(`Eliminare ${nome}? L'operazione svuota la riga nell'Excel.`)) return;
+    try {
+      const res = await this._hass.callApi('POST', 'fatture/elimina', { nr: Number(nr) });
+      if (res && res.ok) {
+        this._fatture = (this._fatture || []).filter((x) => String(x.nr) !== String(nr));
+        this._chiudi();
+        this._draw();
+        this._load();
+      }
+      else if (res && res.errore) alert('Errore nel file Excel: ' + res.errore);
+      else alert('Il server non ha accettato la richiesta. Riavvia Home Assistant e riprova.');
+    } catch (e) {
+      alert('Errore di collegamento: ' + this._dettaglio(e) + '. Riavvia Home Assistant e riprova.');
+    }
+  }
+
   _chiudi() {
     this._root.getElementById('ov').classList.remove('open');
     this._editNr = null;
@@ -221,8 +430,9 @@ class FattureCardBg extends HTMLElement {
 
   async _salva() {
     const r = this._root;
-    const originale = (this._fatture || []).find((x) => x.nr === this._editNr);
-    if (!originale) return this._chiudi();
+    const nuova = this._editNr === null;
+    const originale = nuova ? {} : (this._fatture || []).find((x) => x.nr === this._editNr);
+    if (!nuova && !originale) return this._chiudi();
     const record = {
       ...originale,
       categoria: r.getElementById('e_cat').value.trim(),
@@ -236,11 +446,11 @@ class FattureCardBg extends HTMLElement {
     const ok = r.getElementById('e_ok');
     ok.disabled = true;
     try {
-      const res = await this._hass.callApi('POST', 'fatture/modifica', record);
+      const res = await this._hass.callApi('POST', nuova ? 'fatture/aggiungi' : 'fatture/modifica', record);
       if (res.ok) { this._chiudi(); this._load(); }
       else alert('Errore: ' + res.errore);
     } catch (e) {
-      alert('Errore: ' + e.message);
+      alert('Errore: ' + this._dettaglio(e));
     } finally {
       ok.disabled = false;
     }
@@ -256,7 +466,7 @@ class FattureCardBg extends HTMLElement {
       if (r.ok) this._load();
       else alert('Errore: ' + r.errore);
     } catch (e) {
-      alert('Errore: ' + e.message);
+      alert('Errore: ' + this._dettaglio(e));
     } finally {
       this._inCorso = false;
       if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = 'Pagata'; }

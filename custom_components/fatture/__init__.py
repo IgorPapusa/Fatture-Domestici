@@ -21,13 +21,22 @@ def _leggi_json():
     return json.loads(JSON_FILE.read_text(encoding="utf-8"))
 
 
-def _aggiorna_riga(record):
+def _aggiorna_riga(record, azione="update"):
     payload = base64.b64encode(json.dumps(record).encode("utf-8")).decode()
     res = subprocess.run(
-        ["python3", str(SCRIPT), "update", payload],
+        ["python3", str(SCRIPT), azione, payload],
         capture_output=True, text=True, timeout=60,
     )
     return res.returncode, (res.stderr or res.stdout).strip()
+
+
+def _togli_dal_json(nr):
+    """Toglie la fattura dal fatture.json, così la card la vede subito sparita."""
+    dati = _leggi_json()
+    dati["fatture"] = [f for f in dati.get("fatture", []) if int(f.get("nr", -1)) != int(nr)]
+    tmp = JSON_FILE.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(dati, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(JSON_FILE)
 
 
 class ListaView(HomeAssistantView):
@@ -100,6 +109,43 @@ class ModificaView(HomeAssistantView):
         return self.json({"ok": True})
 
 
+class AggiungiView(HomeAssistantView):
+    """POST /api/fatture/aggiungi  body: campi della nuova fattura (senza nr)."""
+
+    url = "/api/fatture/aggiungi"
+    name = "api:fatture:aggiungi"
+    requires_auth = True
+
+    async def post(self, request):
+        hass = request.app["hass"]
+        record = await request.json()
+        record.pop("nr", None)
+        codice, messaggio = await hass.async_add_executor_job(_aggiorna_riga, record, "add")
+        if codice != 0:
+            _LOGGER.error("Errore inserimento fattura: %s", messaggio)
+            return self.json({"ok": False, "errore": messaggio}, status_code=500)
+        return self.json({"ok": True})
+
+
+class EliminaView(HomeAssistantView):
+    """POST /api/fatture/elimina  body: {"nr": 59}  -> svuota la riga della fattura."""
+
+    url = "/api/fatture/elimina"
+    name = "api:fatture:elimina"
+    requires_auth = True
+
+    async def post(self, request):
+        hass = request.app["hass"]
+        body = await request.json()
+        nr = int(body["nr"])
+        codice, messaggio = await hass.async_add_executor_job(_aggiorna_riga, {"nr": nr}, "delete")
+        if codice != 0:
+            _LOGGER.error("Errore eliminazione fattura %s: %s", nr, messaggio)
+            return self.json({"ok": False, "errore": messaggio}, status_code=500)
+        await hass.async_add_executor_job(_togli_dal_json, nr)
+        return self.json({"ok": True})
+
+
 async def async_setup(hass, config):
     """Avvio: registra le API e la card."""
     await hass.http.async_register_static_paths(
@@ -108,4 +154,6 @@ async def async_setup(hass, config):
     hass.http.register_view(ListaView())
     hass.http.register_view(PagaView())
     hass.http.register_view(ModificaView())
+    hass.http.register_view(AggiungiView())
+    hass.http.register_view(EliminaView())
     return True
