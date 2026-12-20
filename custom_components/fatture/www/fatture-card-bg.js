@@ -51,6 +51,11 @@ class FattureCardBg extends HTMLElement {
         }
         button.pay { background: linear-gradient(135deg, #22c55e, #15803d); box-shadow: 0 4px 12px rgba(34,197,94,.3); }
         button.ref { background: rgba(255,255,255,.12); }
+        ha-card.wide #list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        ha-card.wide .row { margin-bottom: 0; }
+        ha-card.wide .filters { grid-template-columns: 2fr 1fr 1fr 1fr 1fr; }
+        ha-card.wide .filters .wide { grid-column: auto; }
+        ha-card.wide .tot { display: inline-block; min-width: 260px; }
         .wz-bar { display: flex; gap: 6px; margin-bottom: 14px; }
         .wz-bar div { flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,.15); }
         .wz-bar div.on { background: #60a5fa; }
@@ -126,6 +131,7 @@ class FattureCardBg extends HTMLElement {
       </div>`;
     const r = this._root;
     r.getElementById('ref').onclick = () => this._load();
+    r.querySelector('ha-card').classList.toggle('wide', this._config.layout === 'wide');
     r.getElementById('e_no').onclick = () => this._chiudi();
     r.getElementById('e_ok').onclick = () => this._salva();
     r.getElementById('e_del').onclick = () => this._elimina();
@@ -134,7 +140,7 @@ class FattureCardBg extends HTMLElement {
     r.getElementById('wz_next').onclick = () => this._wzAvanti();
     r.getElementById('wz_x').onclick = () => this._wzChiudi();
     ['q','fcat','fstato','fmese','fanno'].forEach((id) => {
-      r.getElementById(id).addEventListener(id === 'q' ? 'input' : 'change', () => this._draw());
+      r.getElementById(id).addEventListener(id === 'q' ? 'input' : 'change', () => { this._salvaFiltri(); this._draw(); });
     });
     this._loaded = false;
   }
@@ -149,10 +155,37 @@ class FattureCardBg extends HTMLElement {
       const data = await this._hass.callApi('GET', 'fatture/lista');
       this._fatture = data.fatture || [];
       this._riempiFiltri();
+      this._ripristinaFiltri();
       this._draw();
     } catch (e) {
       this._root.getElementById('list').textContent = 'Errore: ' + this._dettaglio(e);
     }
+  }
+
+  _salvaFiltri() {
+    const r = this._root;
+    const f = {
+      q: r.getElementById('q').value,
+      fcat: r.getElementById('fcat').value,
+      fstato: r.getElementById('fstato').value,
+      fmese: r.getElementById('fmese').value,
+      fanno: r.getElementById('fanno').value,
+    };
+    try { localStorage.setItem('fatture-card-filtri', JSON.stringify(f)); } catch (e) {}
+  }
+
+  _ripristinaFiltri() {
+    const r = this._root;
+    let f = null;
+    try { f = JSON.parse(localStorage.getItem('fatture-card-filtri') || 'null'); } catch (e) {}
+    if (!f) return;
+    r.getElementById('q').value = f.q || '';
+    ['fcat', 'fstato', 'fmese', 'fanno'].forEach((id) => {
+      const sel = r.getElementById(id);
+      const v = f[id] || '';
+      const esiste = !v || Array.from(sel.options).some((o) => o.value === v);
+      sel.value = esiste ? v : '';
+    });
   }
 
   _riempiFiltri() {
