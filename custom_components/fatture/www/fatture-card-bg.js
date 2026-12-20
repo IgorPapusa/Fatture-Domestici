@@ -1,5 +1,6 @@
-// Card Fatture: legge /api/fatture/lista, filtra, e pagina con /api/fatture/paga.
+// Card Fatture (v1.0.5): legge /api/fatture/lista, filtra con persistenza localStorage, e paga con /api/fatture/paga.
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
+const FILTRI_KEY = 'fatture-card-filtri';
 
 class FattureCardBg extends HTMLElement {
   setConfig(config) {
@@ -142,6 +143,7 @@ class FattureCardBg extends HTMLElement {
     ['q','fcat','fstato','fmese','fanno'].forEach((id) => {
       r.getElementById(id).addEventListener(id === 'q' ? 'input' : 'change', () => { this._salvaFiltri(); this._draw(); });
     });
+    this._ripristinaFiltri();
     this._loaded = false;
   }
 
@@ -165,23 +167,25 @@ class FattureCardBg extends HTMLElement {
   _salvaFiltri() {
     const r = this._root;
     const f = {
-      q: r.getElementById('q').value,
-      fcat: r.getElementById('fcat').value,
-      fstato: r.getElementById('fstato').value,
-      fmese: r.getElementById('fmese').value,
-      fanno: r.getElementById('fanno').value,
+      q: r.getElementById('q')?.value ?? '',
+      fcat: r.getElementById('fcat')?.value ?? '',
+      fstato: r.getElementById('fstato')?.value ?? '',
+      fmese: r.getElementById('fmese')?.value ?? '',
+      fanno: r.getElementById('fanno')?.value ?? '',
     };
-    try { localStorage.setItem('fatture-card-filtri', JSON.stringify(f)); } catch (e) {}
+    try { localStorage.setItem(FILTRI_KEY, JSON.stringify(f)); } catch (e) {}
   }
 
   _ripristinaFiltri() {
     const r = this._root;
     let f = null;
-    try { f = JSON.parse(localStorage.getItem('fatture-card-filtri') || 'null'); } catch (e) {}
+    try { f = JSON.parse(localStorage.getItem(FILTRI_KEY) || 'null'); } catch (e) {}
     if (!f) return;
-    r.getElementById('q').value = f.q || '';
+    const qEl = r.getElementById('q');
+    if (qEl) qEl.value = f.q || '';
     ['fcat', 'fstato', 'fmese', 'fanno'].forEach((id) => {
       const sel = r.getElementById(id);
+      if (!sel) return;
       const v = f[id] || '';
       const esiste = !v || Array.from(sel.options).some((o) => o.value === v);
       sel.value = esiste ? v : '';
@@ -328,9 +332,9 @@ class FattureCardBg extends HTMLElement {
       });
       if (res && res.ok) { this._wzChiudi(); this._load(); }
       else if (res && res.errore) alert('Errore nel file Excel: ' + res.errore);
-      else alert('Il server non ha accettato la richiesta. Controlla che Home Assistant sia stato riavviato dopo l\'ultimo aggiornamento di __init__.py.');
+      else alert('Il server non ha accettato la richiesta. Controlla che Home Assistant sia stato riavviato dopo l'ultimo aggiornamento di __init__.py.');
     } catch (e) {
-      alert('Errore di collegamento: ' + this._dettaglio(e) + '. Riavvia Home Assistant e riprova.' + '. Riavvia Home Assistant e riprova.');
+      alert('Errore di collegamento: ' + this._dettaglio(e) + '. Riavvia Home Assistant e riprova.');
     } finally {
       btn.disabled = false;
     }

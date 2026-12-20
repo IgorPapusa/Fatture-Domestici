@@ -1,4 +1,4 @@
-"""Integrazione Fatture: API per leggere e pagare le fatture, e servizio della card."""
+"""Integrazione Fatture (v1.0.5): API per leggere e pagare le fatture, e servizio della card."""
 import base64
 import json
 import logging
@@ -149,7 +149,7 @@ class EliminaView(HomeAssistantView):
 async def async_setup(hass, config):
     """Avvio: registra le API e la card."""
     await hass.http.async_register_static_paths(
-        [StaticPathConfig(CARD_URL, str(CARD_DIR / "fatture-card-bg.js"), False)]
+        [StaticPathConfig(CARD_URL, str(CARD_DIR / "fatture-card-bg.js"), cache_headers=False)]
     )
     hass.http.register_view(ListaView())
     hass.http.register_view(PagaView())
