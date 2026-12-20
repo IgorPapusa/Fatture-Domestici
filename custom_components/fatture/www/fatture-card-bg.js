@@ -332,7 +332,7 @@ class FattureCardBg extends HTMLElement {
       });
       if (res && res.ok) { this._wzChiudi(); this._load(); }
       else if (res && res.errore) alert('Errore nel file Excel: ' + res.errore);
-      else alert('Il server non ha accettato la richiesta. Controlla che Home Assistant sia stato riavviato dopo l'ultimo aggiornamento di __init__.py.');
+      else alert('Il server non ha accettato la richiesta. Controlla che Home Assistant sia stato riavviato dopo l\'ultimo aggiornamento di __init__.py.');
     } catch (e) {
       alert('Errore di collegamento: ' + this._dettaglio(e) + '. Riavvia Home Assistant e riprova.');
     } finally {
