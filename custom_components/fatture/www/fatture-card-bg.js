@@ -1,4 +1,5 @@
-// Card Fatture (v1.0.6): legge /api/fatture/lista, filtra con persistenza localStorage + fallback memoria, e paga con /api/fatture/paga.
+// Card Fatture (v1.0.7): legge /api/fatture/lista, filtra con persistenza localStorage + fallback memoria, e paga con /api/fatture/paga.
+const CARD_VERSION = '1.0.7';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const FILTRI_KEY = 'fatture-card-filtri';
 
@@ -14,7 +15,9 @@ class FattureCardBg extends HTMLElement {
           border-radius: 18px; box-shadow: none; color: #fff;
         }
         .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .tbox { display: flex; flex-direction: column; }
         .title { font-size: 20px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: #fb923c; }
+        .ver { font-size: 11px; color: rgba(255,255,255,.45); margin-top: 2px; letter-spacing: .5px; }
         .tot {
           font-size: 15px; font-weight: 700; color: #f87171;
           border: 1.5px solid rgba(248,113,113,.45); border-radius: 14px;
@@ -28,6 +31,10 @@ class FattureCardBg extends HTMLElement {
           color: #fff; font-size: 14px; font-family: inherit;
         }
         select option { background: #0f2a4a; color: #fff; }
+        .f-cat { border-color: rgba(96,165,250,.75) !important; background: rgba(96,165,250,.16) !important; }
+        .f-stato { border-color: rgba(251,191,36,.75) !important; background: rgba(251,191,36,.16) !important; }
+        .f-mese { border-color: rgba(167,139,250,.75) !important; background: rgba(167,139,250,.16) !important; }
+        .f-anno { border-color: rgba(45,212,191,.75) !important; background: rgba(45,212,191,.16) !important; }
         .row {
           display: flex; align-items: center; gap: 10px;
           border-radius: 14px; padding: 12px 14px; margin-bottom: 10px;
@@ -76,42 +83,56 @@ class FattureCardBg extends HTMLElement {
         .box label { display: block; font-size: 12px; color: rgba(255,255,255,.7); margin: 8px 0 4px; }
         .box input, .box select, .box textarea { width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 12px; border: 1.5px solid rgba(255,255,255,.15); background: rgba(0,0,0,.25); color: #fff; font-size: 14px; font-family: inherit; }
         .box textarea { min-height: 60px; resize: vertical; }
-        .acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+        .dw { position: relative; width: 100%; }
+        .dw input[type=date] {
+          width: 100%; min-width: 0; height: 42px; display: block; box-sizing: border-box;
+          padding: 9px 44px 9px 12px; -webkit-appearance: none; appearance: none;
+        }
+        .dw input[type=date]::-webkit-calendar-picker-indicator {
+          opacity: 0; position: absolute; right: 0; top: 0; width: 44px; height: 100%; cursor: pointer;
+        }
+        .dw .cal { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 18px; pointer-events: none; line-height: 1; }
+        .acts { display: flex; gap: 8px; align-items: center; margin-top: 14px; }
+        .acts .sp { flex: 1; }
         button.sec { background: rgba(255,255,255,.12); }
+        button.del { background: rgba(248,113,113,.18); color: #f87171; border: 1.5px solid rgba(248,113,113,.6); }
+        button.del.armed { animation: blink .7s infinite; background: #dc2626; color: #fff; border-color: #fca5a5; }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
         .row { cursor: pointer; }
       </style>
       <ha-card>
-        <div class="top"><div class="title">Fatture</div><button class="ref" id="ref">Aggiorna</button></div>
+        <div class="top"><div class="tbox"><div class="title">Fatture</div><div class="ver">v${CARD_VERSION}</div></div><button class="ref" id="ref">Aggiorna</button></div>
         <div class="tot" id="tot"></div>
         <button class="pay" id="nuova" style="width:100%;margin-bottom:12px;padding:12px">+ Nuova fattura</button>
         <div class="filters">
           <input class="wide" id="q" type="search" placeholder="Cerca fattura…">
-          <select id="fcat"><option value="">Tutte le categorie</option></select>
-          <select id="fstato">
+          <select id="fcat" class="f-cat"><option value="">Tutte le categorie</option></select>
+          <select id="fstato" class="f-stato">
             <option value="">Tutte</option>
             <option value="da">Da pagare</option>
             <option value="pagate">Pagate</option>
           </select>
-          <select id="fmese"><option value="">Tutti i mesi</option></select>
-          <select id="fanno"><option value="">Tutti gli anni</option></select>
+          <select id="fmese" class="f-mese"><option value="">Tutti i mesi</option></select>
+          <select id="fanno" class="f-anno"><option value="">Tutti gli anni</option></select>
         </div>
         <div id="list"><div class="sub">Caricamento…</div></div>
       </ha-card>
       <div class="ov" id="ov">
         <div class="box">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-            <h3 id="e_titolo" style="margin:0">Modifica fattura</h3>
-            <button id="e_del" style="background:rgba(248,113,113,.18);color:#f87171;border:1.5px solid rgba(248,113,113,.6);padding:8px 12px">Elimina</button>
-          </div>
+          <h3 id="e_titolo">Modifica fattura</h3>
           <label>Categoria</label><input id="e_cat">
           <label>Periodo</label><input id="e_per">
           <label>Importo (€)</label><input id="e_imp" type="number" step="0.01">
-          <label>Scadenza</label><input id="e_sca" type="date">
+          <label>Scadenza</label>
+          <div class="dw"><input id="e_sca" type="date"><span class="cal">📅</span></div>
           <label>Stato</label>
           <select id="e_sta"><option value="Da Pagare">Da pagare</option><option value="Pagato">Pagato</option></select>
-          <label>Data pagamento</label><input id="e_dp" type="date">
+          <label>Data pagamento</label>
+          <div class="dw"><input id="e_dp" type="date"><span class="cal">📅</span></div>
           <label>Note</label><textarea id="e_note"></textarea>
           <div class="acts">
+            <button class="del" id="e_del">Elimina</button>
+            <span class="sp"></span>
             <button class="sec" id="e_no">Annulla</button>
             <button class="pay" id="e_ok">Salva</button>
           </div>
@@ -135,7 +156,7 @@ class FattureCardBg extends HTMLElement {
     r.querySelector('ha-card').classList.toggle('wide', this._config.layout === 'wide');
     r.getElementById('e_no').onclick = () => this._chiudi();
     r.getElementById('e_ok').onclick = () => this._salva();
-    r.getElementById('e_del').onclick = () => this._elimina();
+    r.getElementById('e_del').onclick = () => this._eliminaClick();
     r.getElementById('nuova').onclick = () => this._nuova();
     r.getElementById('wz_back').onclick = () => this._wzIndietro();
     r.getElementById('wz_next').onclick = () => this._wzAvanti();
@@ -198,7 +219,6 @@ class FattureCardBg extends HTMLElement {
   }
 
   _riempiFiltri() {
-    const r = this._root;
     const cats = [...new Set(this._fatture.map((f) => f.categoria).filter(Boolean))].sort();
     const anni = [...new Set(this._fatture.map((f) => String(f.scadenza || '').slice(0, 4)).filter((a) => /^\d{4}$/.test(a)))].sort();
     this._fill('fcat', cats.map((c) => [c, c]), 'Tutte le categorie');
@@ -382,15 +402,7 @@ class FattureCardBg extends HTMLElement {
       b.innerHTML = `<input id="wz_in" type="text" inputmode="decimal" value="${esc(w.dati.importo)}" placeholder="0,00">`;
     } else if (w.step === 3) {
       w.campo = 'scadenza';
-      b.innerHTML = `<div style="display:flex;gap:8px;align-items:center">
-          <input id="wz_in" type="date" value="${esc(w.dati.scadenza)}" style="flex:1">
-          <button class="sec" id="wz_cal" title="Apri calendario" style="font-size:20px;padding:8px 12px">📅</button>
-        </div>`;
-      r.getElementById('wz_cal').onclick = () => {
-        const inp = r.getElementById('wz_in');
-        if (inp.showPicker) { try { inp.showPicker(); return; } catch (e) {} }
-        inp.focus(); inp.click();
-      };
+      b.innerHTML = `<div class="dw"><input id="wz_in" type="date" value="${esc(w.dati.scadenza)}"><span class="cal">📅</span></div>`;
     } else {
       w.campo = 'note';
       const st = w.dati.stato || 'Da Pagare';
@@ -412,24 +424,11 @@ class FattureCardBg extends HTMLElement {
     }
   }
 
-  _nuovaVecchia() {
-    const r = this._root;
-    this._editNr = null;
-    r.getElementById('e_titolo').textContent = 'Nuova fattura';
-    r.getElementById('e_cat').value = '';
-    r.getElementById('e_per').value = '';
-    r.getElementById('e_imp').value = '';
-    r.getElementById('e_sca').value = '';
-    r.getElementById('e_sta').value = 'Da Pagare';
-    r.getElementById('e_dp').value = '';
-    r.getElementById('e_note').value = '';
-    r.getElementById('ov').classList.add('open');
-  }
-
   _apri(nr) {
     const f = (this._fatture || []).find((x) => String(x.nr) === String(nr));
     if (!f) return;
     this._editNr = f.nr;
+    this._disarm();
     const r = this._root;
     r.getElementById('e_titolo').textContent = 'Modifica fattura';
     r.getElementById('e_cat').value = f.categoria || '';
@@ -439,15 +438,35 @@ class FattureCardBg extends HTMLElement {
     r.getElementById('e_sta').value = f.stato === 'Pagato' ? 'Pagato' : 'Da Pagare';
     r.getElementById('e_dp').value = String(f.data_pagamento || '').slice(0, 10);
     r.getElementById('e_note').value = f.note || '';
+    r.getElementById('e_del').style.display = '';
     r.getElementById('ov').classList.add('open');
+  }
+
+  // Elimina in due passi: primo tocco fa lampeggiare il pulsante, il secondo entro 4 secondi elimina.
+  _eliminaClick() {
+    const b = this._root.getElementById('e_del');
+    if (!this._delArmed) {
+      this._delArmed = true;
+      b.classList.add('armed');
+      b.textContent = 'Conferma elimina';
+      clearTimeout(this._delT);
+      this._delT = setTimeout(() => this._disarm(), 4000);
+      return;
+    }
+    this._disarm();
+    this._elimina();
+  }
+
+  _disarm() {
+    this._delArmed = false;
+    clearTimeout(this._delT);
+    const b = this._root && this._root.getElementById('e_del');
+    if (b) { b.classList.remove('armed'); b.textContent = 'Elimina'; }
   }
 
   async _elimina() {
     const nr = this._editNr;
     if (nr === null || nr === undefined) return;
-    const f = (this._fatture || []).find((x) => x.nr === nr);
-    const nome = f ? `${f.categoria} · ${f.periodo}` : 'questa fattura';
-    if (!confirm(`Eliminare ${nome}? L'operazione svuota la riga nell'Excel.`)) return;
     try {
       const res = await this._hass.callApi('POST', 'fatture/elimina', { nr: Number(nr) });
       if (res && res.ok) {
@@ -464,6 +483,7 @@ class FattureCardBg extends HTMLElement {
   }
 
   _chiudi() {
+    this._disarm();
     this._root.getElementById('ov').classList.remove('open');
     this._editNr = null;
   }
