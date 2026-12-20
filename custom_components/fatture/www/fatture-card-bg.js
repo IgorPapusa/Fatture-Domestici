@@ -1,5 +1,5 @@
-// Card Fatture (v1.0.7): legge /api/fatture/lista, filtra con persistenza localStorage + fallback memoria, e paga con /api/fatture/paga.
-const CARD_VERSION = '1.0.7';
+// Card Fatture (v1.0.8): legge /api/fatture/lista, filtra con persistenza localStorage + fallback memoria, e paga con /api/fatture/paga.
+const CARD_VERSION = '1.0.8';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const FILTRI_KEY = 'fatture-card-filtri';
 
@@ -98,22 +98,36 @@ class FattureCardBg extends HTMLElement {
         button.del { background: rgba(248,113,113,.18); color: #f87171; border: 1.5px solid rgba(248,113,113,.6); }
         button.del.armed { animation: blink .7s infinite; background: #dc2626; color: #fff; border-color: #fca5a5; }
         @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+        .head { display: block; margin-bottom: 12px; }
+        .head .filters { margin-bottom: 0; }
+        @media (min-width: 700px) {
+          .head { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: stretch; }
+          .head .left { display: grid; grid-template-columns: 30% 1fr; grid-template-rows: auto auto; gap: 10px; align-items: stretch; }
+          .head .left .tot { grid-column: 1; grid-row: 1; margin-bottom: 0; display: flex; align-items: center; }
+          .head .left .pay { grid-column: 1; grid-row: 2; margin-bottom: 0; }
+          .head .left .cerca { grid-column: 2; grid-row: 2; width: 100%; box-sizing: border-box; }
+          .head .filters { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 0; }
+        }
         .row { cursor: pointer; }
       </style>
       <ha-card>
         <div class="top"><div class="tbox"><div class="title">Fatture</div><div class="ver">v${CARD_VERSION}</div></div><button class="ref" id="ref">Aggiorna</button></div>
-        <div class="tot" id="tot"></div>
-        <button class="pay" id="nuova" style="width:100%;margin-bottom:12px;padding:12px">+ Nuova fattura</button>
-        <div class="filters">
-          <input class="wide" id="q" type="search" placeholder="Cerca fattura…">
-          <select id="fcat" class="f-cat"><option value="">Tutte le categorie</option></select>
-          <select id="fstato" class="f-stato">
-            <option value="">Tutte</option>
-            <option value="da">Da pagare</option>
-            <option value="pagate">Pagate</option>
-          </select>
-          <select id="fmese" class="f-mese"><option value="">Tutti i mesi</option></select>
-          <select id="fanno" class="f-anno"><option value="">Tutti gli anni</option></select>
+        <div class="head">
+          <div class="left">
+            <div class="tot" id="tot"></div>
+            <button class="pay" id="nuova" style="width:100%;padding:12px">+ Nuova fattura</button>
+            <input class="cerca" id="q" type="search" placeholder="Cerca fattura…">
+          </div>
+          <div class="filters">
+            <select id="fcat" class="f-cat"><option value="">Tutte le categorie</option></select>
+            <select id="fstato" class="f-stato">
+              <option value="">Tutte</option>
+              <option value="da">Da pagare</option>
+              <option value="pagate">Pagate</option>
+            </select>
+            <select id="fmese" class="f-mese"><option value="">Tutti i mesi</option></select>
+            <select id="fanno" class="f-anno"><option value="">Tutti gli anni</option></select>
+          </div>
         </div>
         <div id="list"><div class="sub">Caricamento…</div></div>
       </ha-card>
