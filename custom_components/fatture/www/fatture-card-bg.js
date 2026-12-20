@@ -1,4 +1,4 @@
-// Card Fatture (v1.0.5): legge /api/fatture/lista, filtra con persistenza localStorage, e paga con /api/fatture/paga.
+// Card Fatture (v1.0.6): legge /api/fatture/lista, filtra con persistenza localStorage + fallback memoria, e paga con /api/fatture/paga.
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const FILTRI_KEY = 'fatture-card-filtri';
 
@@ -143,7 +143,6 @@ class FattureCardBg extends HTMLElement {
     ['q','fcat','fstato','fmese','fanno'].forEach((id) => {
       r.getElementById(id).addEventListener(id === 'q' ? 'input' : 'change', () => { this._salvaFiltri(); this._draw(); });
     });
-    this._ripristinaFiltri();
     this._loaded = false;
   }
 
@@ -159,6 +158,7 @@ class FattureCardBg extends HTMLElement {
       this._riempiFiltri();
       this._ripristinaFiltri();
       this._draw();
+      requestAnimationFrame(() => this._ripristinaFiltri());
     } catch (e) {
       this._root.getElementById('list').textContent = 'Errore: ' + this._dettaglio(e);
     }
@@ -173,14 +173,19 @@ class FattureCardBg extends HTMLElement {
       fmese: r.getElementById('fmese')?.value ?? '',
       fanno: r.getElementById('fanno')?.value ?? '',
     };
+    this._filtriSalvati = f;
     try { localStorage.setItem(FILTRI_KEY, JSON.stringify(f)); } catch (e) {}
   }
 
   _ripristinaFiltri() {
     const r = this._root;
-    let f = null;
-    try { f = JSON.parse(localStorage.getItem(FILTRI_KEY) || 'null'); } catch (e) {}
+    let f = this._filtriSalvati || null;
+    try {
+      const raw = localStorage.getItem(FILTRI_KEY);
+      if (raw) f = JSON.parse(raw);
+    } catch (e) {}
     if (!f) return;
+    this._filtriSalvati = f;
     const qEl = r.getElementById('q');
     if (qEl) qEl.value = f.q || '';
     ['fcat', 'fstato', 'fmese', 'fanno'].forEach((id) => {
@@ -278,7 +283,6 @@ class FattureCardBg extends HTMLElement {
     });
   }
 
-
   _nuova() {
     this._wzApri();
   }
@@ -320,7 +324,6 @@ class FattureCardBg extends HTMLElement {
     if (w.step === 2 && !(w.dati.importo > 0)) return alert('Scrivi un importo');
     if (w.step === 3 && !w.dati.scadenza) return alert('Scegli la scadenza');
     if (w.step < 4) { w.step++; return this._wzRender(); }
-    // ultimo passo: salva
     const btn = r.getElementById('wz_next');
     btn.disabled = true;
     try {
