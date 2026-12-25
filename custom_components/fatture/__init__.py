@@ -1,4 +1,4 @@
-"""Integrazione Fatture (v1.0.9): API per leggere e pagare le fatture, e servizio della card."""
+"""Integrazione Fatture (v1.0.13): API per leggere e pagare le fatture, e servizio della card."""
 import base64
 import json
 import logging
