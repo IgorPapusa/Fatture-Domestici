@@ -1,5 +1,10 @@
+<<<<<<< HEAD
 // Card Fatture (v1.0.14): legge /api/fatture/lista, filtra con persistenza localStorage + fallback memoria, e paga con /api/fatture/paga.
 const CARD_VERSION = '1.0.14';
+=======
+// Card Fatture (v1.0.13): legge /api/fatture/lista, filtra con persistenza localStorage + fallback memoria, e paga con /api/fatture/paga.
+const CARD_VERSION = '1.0.13';
+>>>>>>> 32741b07e11d6688ff5a19f037e41f016df8b023
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const FILTRI_KEY = 'fatture-card-filtri';
 
@@ -99,6 +104,7 @@ class FattureCardBg extends HTMLElement {
           font-weight: 700; font-size: 13px; color: #fff; font-family: inherit;
         }
         button.pay { background: linear-gradient(135deg, #22c55e, #15803d); box-shadow: 0 4px 12px rgba(34,197,94,.3); }
+<<<<<<< HEAD
         button.mark {
           background: linear-gradient(135deg, #fb923c, #ea580c);
           box-shadow: 0 4px 12px rgba(251,146,60,.3);
@@ -113,6 +119,9 @@ class FattureCardBg extends HTMLElement {
           min-width: 96px; text-align: center; box-sizing: border-box;
           white-space: nowrap; line-height: normal; user-select: none;
         }
+=======
+        button.mark { background: linear-gradient(135deg, #fb923c, #ea580c); box-shadow: 0 4px 12px rgba(251,146,60,.3); white-space: nowrap; padding: 6px 10px; font-size: 12px; border-radius: 10px; }
+>>>>>>> 32741b07e11d6688ff5a19f037e41f016df8b023
         button.ref { background: rgba(255,255,255,.12); }
 
         .head { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
@@ -277,6 +286,7 @@ class FattureCardBg extends HTMLElement {
     this._loaded = false;
   }
 
+<<<<<<< HEAD
   _coloreCategoria(cat) {
     const c = String(cat || '').trim().toLowerCase();
     if (c.includes('andrea')) return '#60a5fa';        // Scuola Andreas -> blu
@@ -295,6 +305,8 @@ class FattureCardBg extends HTMLElement {
     return palette[h % palette.length];
   }
 
+=======
+>>>>>>> 32741b07e11d6688ff5a19f037e41f016df8b023
   _aggiornaClearX() {
     const r = this._root;
     const qEl = r.getElementById('q');
