@@ -1,5 +1,5 @@
-// Card Fatture (v1.0.12): legge /api/fatture/lista, filtra con persistenza localStorage + fallback memoria, e paga con /api/fatture/paga.
-const CARD_VERSION = '1.0.12';
+// Card Fatture (v1.0.13): legge /api/fatture/lista, filtra con persistenza localStorage + fallback memoria, e paga con /api/fatture/paga.
+const CARD_VERSION = '1.0.13';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const FILTRI_KEY = 'fatture-card-filtri';
 
@@ -31,6 +31,44 @@ class FattureCardBg extends HTMLElement {
           color: #fff; font-size: 14px; font-family: inherit;
         }
         select option { background: #0f2a4a; color: #fff; }
+        .cerca-wrap {
+          position: relative;
+          width: 100%;
+          display: flex;
+          align-items: center;
+        }
+        .cerca-wrap .cerca {
+          width: 100%;
+          padding-right: 36px;
+        }
+        .cerca-wrap .cerca::-webkit-search-cancel-button {
+          -webkit-appearance: none;
+          appearance: none;
+          display: none;
+        }
+        .cerca-x {
+          position: absolute;
+          right: 8px;
+          top: 50%;
+          transform: translateY(-50%);
+          width: 24px;
+          height: 24px;
+          border: none;
+          border-radius: 50%;
+          padding: 0;
+          display: none;
+          align-items: center;
+          justify-content: center;
+          background: rgba(255,255,255,.14);
+          color: #fff;
+          font-size: 13px;
+          font-weight: 700;
+          line-height: 1;
+          cursor: pointer;
+        }
+        .cerca-x:hover { background: rgba(248,113,113,.45); }
+        .cerca-x.show { display: flex; }
+
         .f-cat { border-color: rgba(96,165,250,.75) !important; background: rgba(96,165,250,.16) !important; }
         .f-stato { border-color: rgba(251,191,36,.75) !important; background: rgba(251,191,36,.16) !important; }
         .f-mese { border-color: rgba(167,139,250,.75) !important; background: rgba(167,139,250,.16) !important; }
@@ -67,7 +105,7 @@ class FattureCardBg extends HTMLElement {
         .head { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
         .head .left { display: flex; flex-direction: column; gap: 8px; }
         .head .left .tot { width: 100%; }
-        .head .left .cerca { width: 100%; margin: 0; }
+        .head .left .cerca-wrap { width: 100%; margin: 0; }
         .head .left .pay { width: 100%; padding: 12px; }
         .head .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .head .filters select { width: 100%; min-width: 0; }
@@ -85,14 +123,14 @@ class FattureCardBg extends HTMLElement {
             gap: 8px;
           }
           .head .left .tot,
-          .head .left .cerca {
+          .head .left .cerca-wrap {
             width: 100%;
           }
-          .head .left .pay {
+          .head .pay {
             width: auto;
             white-space: nowrap;
             padding: 11px 16px;
-            align-self: flex-start;
+            align-self: start;
           }
           .head .filters {
             grid-template-columns: 1fr 1fr;
@@ -145,7 +183,10 @@ class FattureCardBg extends HTMLElement {
         <div class="head">
           <div class="left">
             <div class="tot" id="tot"></div>
-            <input class="cerca" id="q" type="search" placeholder="Cerca fattura…">
+            <div class="cerca-wrap">
+              <input class="cerca" id="q" type="text" placeholder="Cerca fattura…" autocomplete="off">
+              <button type="button" class="cerca-x" id="q_clear" title="Cancella ricerca" aria-label="Cancella ricerca">✕</button>
+            </div>
           </div>
           <button class="pay" id="nuova">+ Nuova fattura</button>
           <div class="filters">
@@ -205,10 +246,29 @@ class FattureCardBg extends HTMLElement {
     r.getElementById('wz_back').onclick = () => this._wzIndietro();
     r.getElementById('wz_next').onclick = () => this._wzAvanti();
     r.getElementById('wz_x').onclick = () => this._wzChiudi();
+    r.getElementById('q_clear').onclick = () => {
+      const qEl = r.getElementById('q');
+      qEl.value = '';
+      this._aggiornaClearX();
+      this._salvaFiltri();
+      this._draw();
+      qEl.focus();
+    };
     ['q','fcat','fstato','fmese','fanno'].forEach((id) => {
-      r.getElementById(id).addEventListener(id === 'q' ? 'input' : 'change', () => { this._salvaFiltri(); this._draw(); });
+      r.getElementById(id).addEventListener(id === 'q' ? 'input' : 'change', () => {
+        if (id === 'q') this._aggiornaClearX();
+        this._salvaFiltri();
+        this._draw();
+      });
     });
     this._loaded = false;
+  }
+
+  _aggiornaClearX() {
+    const r = this._root;
+    const qEl = r.getElementById('q');
+    const btn = r.getElementById('q_clear');
+    if (btn && qEl) btn.classList.toggle('show', Boolean(qEl.value && qEl.value.length > 0));
   }
 
   set hass(hass) {
@@ -249,10 +309,11 @@ class FattureCardBg extends HTMLElement {
       const raw = localStorage.getItem(FILTRI_KEY);
       if (raw) f = JSON.parse(raw);
     } catch (e) {}
-    if (!f) return;
+    if (!f) { this._aggiornaClearX(); return; }
     this._filtriSalvati = f;
     const qEl = r.getElementById('q');
     if (qEl) qEl.value = f.q || '';
+    this._aggiornaClearX();
     ['fcat', 'fstato', 'fmese', 'fanno'].forEach((id) => {
       const sel = r.getElementById(id);
       if (!sel) return;
@@ -297,9 +358,10 @@ class FattureCardBg extends HTMLElement {
   _filtrate() {
     const r = this._root;
     const q = r.getElementById('q').value.trim().toLowerCase();
+    // Quando c'è testo nella barra di ricerca, cerca su TUTTO lo storico ignorando i filtri
     if (q) {
       return (this._fatture || []).filter((f) => {
-        const testo = `${f.categoria} ${f.periodo} ${f.note || ''} ${f.nr}`.toLowerCase();
+        const testo = `${f.categoria || ''} ${f.periodo || ''} ${f.scadenza || ''} ${f.data_pagamento || ''} ${f.stato || ''} ${f.importo ?? ''} ${f.note || ''} ${f.nr ?? ''}`.toLowerCase();
         return testo.includes(q);
       });
     }
