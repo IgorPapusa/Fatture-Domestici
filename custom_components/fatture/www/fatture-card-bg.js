@@ -1,5 +1,5 @@
-// Card Fatture (v1.0.14): legge /api/fatture/lista, filtra con persistenza localStorage + fallback memoria, e paga con /api/fatture/paga.
-const CARD_VERSION = '1.0.14';
+// Card Fatture (v1.0.15): legge /api/fatture/lista, filtra con persistenza localStorage + fallback memoria, e paga con /api/fatture/paga.
+const CARD_VERSION = '1.0.15';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const FILTRI_KEY = 'fatture-card-filtri';
 
@@ -11,8 +11,8 @@ class FattureCardBg extends HTMLElement {
       <style>
         ha-card {
           padding: 16px;
-          background: linear-gradient(160deg, #0f2a4a, #0a1e38);
-          border-radius: 18px; box-shadow: none; color: #fff;
+          background: var(--cbg, linear-gradient(160deg, #0f2a4a, #0a1e38));
+          border-radius: 18px; box-shadow: none; color: var(--ctxt, #fff);
         }
         .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
         .tbox { display: flex; flex-direction: column; }
@@ -114,6 +114,33 @@ class FattureCardBg extends HTMLElement {
           white-space: nowrap; line-height: normal; user-select: none;
         }
         .badge-paid, button.mark { height: 28px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+        .verrow { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+        .gear { background: rgba(255,255,255,.12); border: none; border-radius: 10px; width: 26px; height: 26px; padding: 0; font-size: 14px; line-height: 26px; color: inherit; cursor: pointer; }
+        .segt { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0 12px; }
+        .segt button { background: rgba(255,255,255,.08); border: 1.5px solid rgba(255,255,255,.18); padding: 9px; color: inherit; }
+        .segt button.sel { border-color: #60a5fa; background: rgba(96,165,250,.2); }
+        .cfgrow { display: flex; justify-content: space-between; align-items: center; margin: 8px 0; font-size: 13px; color: inherit; }
+        .cfgrow input[type=color] { width: 56px; height: 34px; padding: 0; border: none; background: none; cursor: pointer; }
+        .pagbox textarea { width: 100%; box-sizing: border-box; min-height: 70px; padding: 9px 10px; border-radius: 12px; border: 1.5px solid rgba(255,255,255,.15); background: rgba(0,0,0,.25); color: #fff; font-family: inherit; font-size: 14px; }
+        :host(.light) ha-card { background: var(--cbg, #f8fafc); color: var(--ctxt, #1e293b); }
+        :host(.light) .title { color: #ea580c; }
+        :host(.light) .ver { color: rgba(15,23,42,.55); }
+        :host(.light) .gear { background: rgba(15,23,42,.08); color: #1e293b; }
+        :host(.light) .tot { background: rgba(239,68,68,.08); color: #b91c1c; border-color: rgba(239,68,68,.4); }
+        :host(.light) input, :host(.light) select { background: #ffffff; color: #0f172a; border-color: rgba(15,23,42,.18); }
+        :host(.light) select option { background: #ffffff; color: #0f172a; }
+        :host(.light) .row { background: #ffffff; border-color: rgba(15,23,42,.10); }
+        :host(.light) .row:nth-child(even) { background: #eef2f7; }
+        :host(.light) .row.done { background: #f0fdf4; border-color: rgba(22,163,74,.35); opacity: .85; }
+        :host(.light) .sub { color: #64748b; }
+        :host(.light) .amt { color: #b45309; }
+        :host(.light) .row.done .amt { color: #15803d; }
+        :host(.light) .ov .box { background: #ffffff; color: #0f172a; border-color: rgba(15,23,42,.18); }
+        :host(.light) .ov .box h3 { color: #ea580c; }
+        :host(.light) .ov .box label { color: #475569; }
+        :host(.light) .ov .box input, :host(.light) .ov .box select, :host(.light) .ov .box textarea { background: #ffffff; color: #0f172a; }
+        :host(.light) .segt button, :host(.light) .pagbox textarea { background: #ffffff; color: #0f172a; }
+        :host(.light) .pagbox textarea { border-color: rgba(15,23,42,.18); }
         button.ref { background: rgba(255,255,255,.12); }
 
         .head { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
@@ -193,7 +220,7 @@ class FattureCardBg extends HTMLElement {
         @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
       </style>
       <ha-card>
-        <div class="top"><div class="tbox"><div class="title">Fatture</div><div class="ver">v${CARD_VERSION}</div></div><button class="ref" id="ref">Aggiorna</button></div>
+        <div class="top"><div class="tbox"><div class="title">Fatture</div><div class="verrow"><div class="ver">v${CARD_VERSION}</div><button class="gear" id="gear" title="Impostazioni">⚙</button></div></div><button class="ref" id="ref">Aggiorna</button></div>
         <div class="head">
           <div class="left">
             <div class="tot" id="tot"></div>
@@ -216,6 +243,27 @@ class FattureCardBg extends HTMLElement {
         </div>
         <div id="list"><div class="sub">Caricamento…</div></div>
       </ha-card>
+      <div class="ov" id="cfg" hidden>
+        <div class="box">
+          <h3>Impostazioni card</h3>
+          <div class="segt">
+            <button id="t_scuro">Scuro</button>
+            <button id="t_chiaro">Chiaro</button>
+          </div>
+          <div class="cfgrow">Colore sfondo <input type="color" id="c_bg"></div>
+          <div class="cfgrow">Colore testo <input type="color" id="c_txt"></div>
+          <div class="nav"><button class="sec" id="c_reset">Ripristina</button><button class="pay" id="c_ok">Fatto</button></div>
+        </div>
+      </div>
+      <div class="ov" id="pag" hidden>
+        <div class="box pagbox">
+          <h3>Conferma pagamento</h3>
+          <div id="p_txt" class="sub" style="margin-bottom:10px"></div>
+          <label>Nota (facoltativa)</label>
+          <textarea id="p_note" placeholder="Es. pagata in posta, rimborso richiesto…"></textarea>
+          <div class="nav"><button class="sec" id="p_no">Annulla</button><button class="pay" id="p_ok">Conferma</button></div>
+        </div>
+      </div>
       <div class="ov" id="ov">
         <div class="box">
           <h3 id="e_titolo">Modifica fattura</h3>
@@ -251,6 +299,16 @@ class FattureCardBg extends HTMLElement {
         </div>
       </div>`;
     const r = this._root;
+    this._applicaTema();
+    r.getElementById('gear').onclick = () => this._apriCfg();
+    r.getElementById('c_ok').onclick = () => this._chiudiCfg();
+    r.getElementById('t_scuro').onclick = () => this._impostaTema({ mode: 'scuro' });
+    r.getElementById('t_chiaro').onclick = () => this._impostaTema({ mode: 'chiaro' });
+    r.getElementById('c_bg').oninput = (e) => this._impostaTema({ bg: e.target.value });
+    r.getElementById('c_txt').oninput = (e) => this._impostaTema({ txt: e.target.value });
+    r.getElementById('c_reset').onclick = () => this._impostaTema({ mode: 'scuro', bg: '', txt: '' }, true);
+    r.getElementById('p_no').onclick = () => this._chiudiPag();
+    r.getElementById('p_ok').onclick = () => this._confermaPag();
     r.getElementById('ref').onclick = () => this._load();
     r.querySelector('ha-card').classList.toggle('wide', this._config.layout === 'wide');
     r.getElementById('e_no').onclick = () => this._chiudi();
@@ -278,7 +336,45 @@ class FattureCardBg extends HTMLElement {
     this._loaded = false;
   }
 
+  _tema() {
+    let t = { mode: 'scuro', bg: '', txt: '' };
+    try { t = Object.assign(t, JSON.parse(localStorage.getItem('fatture-card-tema') || '{}')); } catch (e) {}
+    return t;
+  }
+
+  _impostaTema(parziale, reset) {
+    const t = reset ? Object.assign({}, parziale) : Object.assign(this._tema(), parziale);
+    try { localStorage.setItem('fatture-card-tema', JSON.stringify(t)); } catch (e) {}
+    this._applicaTema();
+    this._draw();
+  }
+
+  _applicaTema() {
+    const t = this._tema();
+    this.classList.toggle('light', t.mode === 'chiaro');
+    if (t.bg) this.style.setProperty('--cbg', t.bg); else this.style.removeProperty('--cbg');
+    if (t.txt) this.style.setProperty('--ctxt', t.txt); else this.style.removeProperty('--ctxt');
+    const r = this._root;
+    if (!r || !r.getElementById('t_scuro')) return;
+    r.getElementById('t_scuro').classList.toggle('sel', t.mode !== 'chiaro');
+    r.getElementById('t_chiaro').classList.toggle('sel', t.mode === 'chiaro');
+    r.getElementById('c_bg').value = t.bg || (t.mode === 'chiaro' ? '#f8fafc' : '#0f2a4a');
+    r.getElementById('c_txt').value = t.txt || (t.mode === 'chiaro' ? '#1e293b' : '#ffffff');
+  }
+
+  _apriCfg() { this._applicaTema(); this._root.getElementById('cfg').hidden = false; }
+
+  _chiudiCfg() { this._root.getElementById('cfg').hidden = true; }
+
   _coloreCategoria(cat) {
+    const c0 = this._coloreBase(cat);
+    if (!this.classList.contains('light')) return c0;
+    const n = parseInt(c0.slice(1), 16);
+    const sc = (v) => Math.round(v * 0.62).toString(16).padStart(2, '0');
+    return '#' + sc((n >> 16) & 255) + sc((n >> 8) & 255) + sc(n & 255);
+  }
+
+  _coloreBase(cat) {
     const c = String(cat || '').trim().toLowerCase();
     if (c.includes('andrea')) return '#60a5fa';        // Scuola Andreas -> blu
     if (c.includes('alessio')) return '#fb923c';       // Scuola Alessio -> arancione
@@ -659,18 +755,39 @@ class FattureCardBg extends HTMLElement {
     }
   }
 
-  async _paga(nr, testo, btn) {
+  _paga(nr, testo, btn) {
     if (this._inCorso) return;
-    if (!confirm(`Segnare come pagata "${testo}" con la data di oggi?`)) return;
+    this._pagNr = nr;
+    this._pagBtn = btn;
+    const r = this._root;
+    r.getElementById('p_txt').textContent = testo;
+    r.getElementById('p_note').value = '';
+    r.getElementById('pag').hidden = false;
+  }
+
+  _chiudiPag() {
+    this._root.getElementById('pag').hidden = true;
+    this._pagNr = null;
+  }
+
+  async _confermaPag() {
+    const r = this._root;
+    const nota = r.getElementById('p_note').value.trim();
+    const nr = this._pagNr;
+    const btn = this._pagBtn;
+    if (nr === null || nr === undefined) return this._chiudiPag();
+    const ok = r.getElementById('p_ok');
+    ok.disabled = true;
     this._inCorso = true;
-    if (btn) { btn.disabled = true; btn.textContent = '…'; }
+    if (btn && btn.isConnected) { btn.disabled = true; btn.textContent = '…'; }
     try {
-      const r = await this._hass.callApi('POST', 'fatture/paga', { nr: Number(nr) });
-      if (r.ok) this._load();
-      else alert('Errore: ' + r.errore);
+      const res = await this._hass.callApi('POST', 'fatture/paga', { nr: Number(nr), nota: nota });
+      if (res.ok) { this._chiudiPag(); this._load(); }
+      else alert('Errore: ' + res.errore);
     } catch (e) {
       alert('Errore: ' + this._dettaglio(e));
     } finally {
+      ok.disabled = false;
       this._inCorso = false;
       if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = 'Segna pagata'; }
     }
