@@ -1,5 +1,5 @@
-// Card Fatture (v1.0.8): legge /api/fatture/lista, filtra con persistenza localStorage + fallback memoria, e paga con /api/fatture/paga.
-const CARD_VERSION = '1.0.11';
+// Card Fatture (v1.0.14): legge /api/fatture/lista, filtra con persistenza localStorage + fallback memoria, e paga con /api/fatture/paga.
+const CARD_VERSION = '1.0.14';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const FILTRI_KEY = 'fatture-card-filtri';
 
@@ -21,50 +21,141 @@ class FattureCardBg extends HTMLElement {
         .tot {
           font-size: 15px; font-weight: 700; color: #f87171;
           border: 1.5px solid rgba(248,113,113,.45); border-radius: 14px;
-          padding: 10px 14px; margin-bottom: 12px; background: rgba(248,113,113,.08);
+          padding: 10px 14px; background: rgba(248,113,113,.08);
+          box-sizing: border-box;
         }
-        .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
-        .filters .wide { grid-column: 1 / -1; }
+        .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
         input, select {
           width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 12px;
           border: 1.5px solid rgba(255,255,255,.15); background: rgba(0,0,0,.25);
           color: #fff; font-size: 14px; font-family: inherit;
         }
         select option { background: #0f2a4a; color: #fff; }
+        .cerca-wrap {
+          position: relative;
+          width: 100%;
+          display: flex;
+          align-items: center;
+        }
+        .cerca-wrap .cerca {
+          width: 100%;
+          padding-right: 36px;
+        }
+        .cerca-wrap .cerca::-webkit-search-cancel-button {
+          -webkit-appearance: none;
+          appearance: none;
+          display: none;
+        }
+        .cerca-x {
+          position: absolute;
+          right: 8px;
+          top: 50%;
+          transform: translateY(-50%);
+          width: 24px;
+          height: 24px;
+          border: none;
+          border-radius: 50%;
+          padding: 0;
+          display: none;
+          align-items: center;
+          justify-content: center;
+          background: rgba(255,255,255,.14);
+          color: #fff;
+          font-size: 13px;
+          font-weight: 700;
+          line-height: 1;
+          cursor: pointer;
+        }
+        .cerca-x:hover { background: rgba(248,113,113,.45); }
+        .cerca-x.show { display: flex; }
+
         .f-cat { border-color: rgba(96,165,250,.75) !important; background: rgba(96,165,250,.16) !important; }
         .f-stato { border-color: rgba(251,191,36,.75) !important; background: rgba(251,191,36,.16) !important; }
         .f-mese { border-color: rgba(167,139,250,.75) !important; background: rgba(167,139,250,.16) !important; }
         .f-anno { border-color: rgba(45,212,191,.75) !important; background: rgba(45,212,191,.16) !important; }
         .row {
-          display: flex; align-items: center; gap: 10px;
+          display: flex; align-items: center; gap: 10px; height: 96px; box-sizing: border-box;
           border-radius: 14px; padding: 12px 14px; margin-bottom: 10px;
           border: 1.5px solid rgba(251,146,60,.45);
           background: linear-gradient(90deg, rgba(251,146,60,.12), rgba(251,146,60,.03));
+          cursor: pointer;
         }
         .row.done {
           border-color: rgba(74,222,128,.35);
           background: linear-gradient(90deg, rgba(74,222,128,.10), rgba(74,222,128,.02));
-          opacity: .75;
+          opacity: .85;
         }
         .dot { width: 10px; height: 10px; border-radius: 50%; background: #fbbf24; flex: none; }
         .row.done .dot { background: #4ade80; }
         .txt { flex: 1; min-width: 0; }
         .name { font-size: 15px; font-weight: 700; color: #fff; }
         .sub { font-size: 12px; color: rgba(255,255,255,.6); margin-top: 3px; }
-        .amt { font-size: 15px; font-weight: 800; color: #fbbf24; white-space: nowrap; }
+        .txt .name, .txt .sub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .side { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 6px; flex: none; }
+        .amt { font-size: 14px; font-weight: 800; color: #fbbf24; white-space: nowrap; }
         .row.done .amt { color: #4ade80; }
         button {
           border: none; border-radius: 12px; padding: 8px 12px; cursor: pointer;
           font-weight: 700; font-size: 13px; color: #fff; font-family: inherit;
         }
         button.pay { background: linear-gradient(135deg, #22c55e, #15803d); box-shadow: 0 4px 12px rgba(34,197,94,.3); }
-        button.mark { background: linear-gradient(135deg, #fb923c, #ea580c); box-shadow: 0 4px 12px rgba(251,146,60,.3); white-space: nowrap; }
+        button.mark {
+          background: linear-gradient(135deg, #fb923c, #ea580c);
+          box-shadow: 0 4px 12px rgba(251,146,60,.3);
+          white-space: nowrap; padding: 6px 10px; font-size: 12px; border-radius: 10px;
+          min-width: 96px; text-align: center; box-sizing: border-box;
+        }
+        .badge-paid {
+          background: linear-gradient(135deg, #22c55e, #15803d);
+          box-shadow: 0 4px 12px rgba(34,197,94,.28);
+          color: #fff; font-weight: 700; font-size: 12px;
+          padding: 6px 10px; border-radius: 10px;
+          min-width: 96px; text-align: center; box-sizing: border-box;
+          white-space: nowrap; line-height: normal; user-select: none;
+        }
         button.ref { background: rgba(255,255,255,.12); }
+
+        .head { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+        .head .left { display: flex; flex-direction: column; gap: 8px; }
+        .head .left .tot { width: 100%; }
+        .head .left .cerca-wrap { width: 100%; margin: 0; }
+        .head .left .pay { width: 100%; padding: 12px; }
+        .head .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .head .filters select { width: 100%; min-width: 0; }
+
+        @media (min-width: 700px) {
+          .head {
+            display: grid;
+            grid-template-columns: minmax(280px, 1.35fr) auto minmax(260px, 1.15fr);
+            gap: 12px;
+            align-items: start;
+          }
+          .head .left {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+          }
+          .head .left .tot,
+          .head .left .cerca-wrap {
+            width: 100%;
+          }
+          .head .pay {
+            width: auto;
+            white-space: nowrap;
+            padding: 11px 16px;
+            align-self: start;
+          }
+          .head .filters {
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+          }
+        }
+
         ha-card.wide #list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         ha-card.wide .row { margin-bottom: 0; }
-        ha-card.wide .filters { grid-template-columns: 2fr 1fr 1fr 1fr 1fr; }
-        ha-card.wide .filters .wide { grid-column: auto; }
-        ha-card.wide .tot { display: inline-block; min-width: 260px; }
+        #list .row:nth-child(even) { background: linear-gradient(90deg, rgba(96,165,250,.14), rgba(96,165,250,.05)); }
+        #list .row:nth-child(odd) { background: linear-gradient(90deg, rgba(255,255,255,.04), rgba(255,255,255,.01)); }
+
         .wz-bar { display: flex; gap: 6px; margin-bottom: 14px; }
         .wz-bar div { flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,.15); }
         .wz-bar div.on { background: #60a5fa; }
@@ -99,41 +190,18 @@ class FattureCardBg extends HTMLElement {
         button.del { background: rgba(248,113,113,.18); color: #f87171; border: 1.5px solid rgba(248,113,113,.6); }
         button.del.armed { animation: blink .7s infinite; background: #dc2626; color: #fff; border-color: #fca5a5; }
         @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
-        .head { display: block; margin-bottom: 12px; }
-        .head .filters { margin-bottom: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .head .filters select { width: 100%; min-width: 0; box-sizing: border-box; }
-        #list .row:nth-child(even) { background: linear-gradient(90deg, rgba(96,165,250,.14), rgba(96,165,250,.05)); }
-        #list .row:nth-child(odd) { background: linear-gradient(90deg, rgba(255,255,255,.04), rgba(255,255,255,.01)); }
-        @media (min-width: 700px) {
-          .head { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: stretch; }
-          .head .left { display: grid; grid-template-columns: 30% 1fr; grid-template-rows: auto auto; gap: 10px; align-items: stretch; }
-          .head .left .tot { grid-column: 1; grid-row: 1; margin-bottom: 0; display: flex; align-items: center; }
-          .head .left .pay { grid-column: 1; grid-row: 2; margin-bottom: 0; }
-          .head .left .cerca { grid-column: 2; grid-row: 2; width: 100%; box-sizing: border-box; }
-          .head .filters { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 0; }
-        }
-
-        .row { height: 96px; box-sizing: border-box; align-items: center; }
-        .txt { min-width: 0; }
-        .txt .name, .txt .sub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-        .side { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 6px; flex: none; }
-        .side .amt { font-size: 14px; }
-        .side button.mark { padding: 6px 10px; font-size: 12px; border-radius: 10px; }
-        .head .left { display: grid; grid-template-columns: 7fr 3fr; gap: 8px; align-items: stretch; margin-bottom: 6px; }
-        .head .left .pay { grid-column: 1 / -1; order: -1; margin-bottom: 0; }
-        .head .left .tot { grid-column: 1; margin-bottom: 0; }
-        .head .left .cerca { grid-column: 2; width: 100%; box-sizing: border-box; margin: 0; }
-        .head .filters { margin-top: 0; }
-        .row { cursor: pointer; }
       </style>
       <ha-card>
         <div class="top"><div class="tbox"><div class="title">Fatture</div><div class="ver">v${CARD_VERSION}</div></div><button class="ref" id="ref">Aggiorna</button></div>
         <div class="head">
           <div class="left">
             <div class="tot" id="tot"></div>
-            <button class="pay" id="nuova" style="width:100%;padding:12px">+ Nuova fattura</button>
-            <input class="cerca" id="q" type="search" placeholder="Cerca fattura…">
+            <div class="cerca-wrap">
+              <input class="cerca" id="q" type="text" placeholder="Cerca fattura…" autocomplete="off">
+              <button type="button" class="cerca-x" id="q_clear" title="Cancella ricerca" aria-label="Cancella ricerca">✕</button>
+            </div>
           </div>
+          <button class="pay" id="nuova">+ Nuova fattura</button>
           <div class="filters">
             <select id="fcat" class="f-cat"><option value="">Tutte le categorie</option></select>
             <select id="fstato" class="f-stato">
@@ -191,10 +259,47 @@ class FattureCardBg extends HTMLElement {
     r.getElementById('wz_back').onclick = () => this._wzIndietro();
     r.getElementById('wz_next').onclick = () => this._wzAvanti();
     r.getElementById('wz_x').onclick = () => this._wzChiudi();
+    r.getElementById('q_clear').onclick = () => {
+      const qEl = r.getElementById('q');
+      qEl.value = '';
+      this._aggiornaClearX();
+      this._salvaFiltri();
+      this._draw();
+      qEl.focus();
+    };
     ['q','fcat','fstato','fmese','fanno'].forEach((id) => {
-      r.getElementById(id).addEventListener(id === 'q' ? 'input' : 'change', () => { this._salvaFiltri(); this._draw(); });
+      r.getElementById(id).addEventListener(id === 'q' ? 'input' : 'change', () => {
+        if (id === 'q') this._aggiornaClearX();
+        this._salvaFiltri();
+        this._draw();
+      });
     });
     this._loaded = false;
+  }
+
+  _coloreCategoria(cat) {
+    const c = String(cat || '').trim().toLowerCase();
+    if (c.includes('andrea')) return '#60a5fa';        // Scuola Andreas -> blu
+    if (c.includes('alessio')) return '#fb923c';       // Scuola Alessio -> arancione
+    if (c.includes('luce')) return '#c084fc';          // Luce -> viola
+    if (c.includes('gas')) return '#4ade80';           // Gas -> verde
+    if (c.includes('acqua')) return '#22d3ee';         // Acqua -> azzurro/ciano
+    if (c.includes('tari')) return '#a3e635';          // Tari -> lime
+    if (c.includes('assicuraz')) return '#f472b6';     // Assicurazioni Auto -> rosa
+    if (c.includes('bollo')) return '#facc15';         // Bollo Auto -> giallo
+    if (c.includes('revisione')) return '#2dd4bf';     // Revisione Auto -> teal
+    if (c.includes('lavori auto')) return '#fb7185';   // Lavori Auto -> corallo
+    const palette = ['#60a5fa', '#fb923c', '#c084fc', '#4ade80', '#22d3ee', '#f472b6', '#facc15', '#2dd4bf', '#a3e635', '#fb7185'];
+    let h = 0;
+    for (let i = 0; i < c.length; i++) h = (h * 31 + c.charCodeAt(i)) >>> 0;
+    return palette[h % palette.length];
+  }
+
+  _aggiornaClearX() {
+    const r = this._root;
+    const qEl = r.getElementById('q');
+    const btn = r.getElementById('q_clear');
+    if (btn && qEl) btn.classList.toggle('show', Boolean(qEl.value && qEl.value.length > 0));
   }
 
   set hass(hass) {
@@ -235,10 +340,11 @@ class FattureCardBg extends HTMLElement {
       const raw = localStorage.getItem(FILTRI_KEY);
       if (raw) f = JSON.parse(raw);
     } catch (e) {}
-    if (!f) return;
+    if (!f) { this._aggiornaClearX(); return; }
     this._filtriSalvati = f;
     const qEl = r.getElementById('q');
     if (qEl) qEl.value = f.q || '';
+    this._aggiornaClearX();
     ['fcat', 'fstato', 'fmese', 'fanno'].forEach((id) => {
       const sel = r.getElementById(id);
       if (!sel) return;
@@ -283,9 +389,10 @@ class FattureCardBg extends HTMLElement {
   _filtrate() {
     const r = this._root;
     const q = r.getElementById('q').value.trim().toLowerCase();
+    // Quando c'è testo nella barra di ricerca, cerca su TUTTO lo storico ignorando i filtri
     if (q) {
       return (this._fatture || []).filter((f) => {
-        const testo = `${f.categoria} ${f.periodo} ${f.note || ''} ${f.nr}`.toLowerCase();
+        const testo = `${f.categoria || ''} ${f.periodo || ''} ${f.scadenza || ''} ${f.data_pagamento || ''} ${f.stato || ''} ${f.importo ?? ''} ${f.note || ''} ${f.nr ?? ''}`.toLowerCase();
         return testo.includes(q);
       });
     }
@@ -301,10 +408,6 @@ class FattureCardBg extends HTMLElement {
       const sc = String(f.scadenza || '');
       if (anno && sc.slice(0, 4) !== anno) return false;
       if (mese && sc.slice(5, 7) !== mese) return false;
-      if (q) {
-        const testo = `${f.categoria} ${f.periodo} ${f.note || ''} ${f.nr}`.toLowerCase();
-        if (!testo.includes(q)) return false;
-      }
       return true;
     });
   }
@@ -322,11 +425,14 @@ class FattureCardBg extends HTMLElement {
     const html = ordinate.map((f) => {
       const pagata = f.stato === 'Pagato';
       const sub = `scad. ${this._esc(f.scadenza)}` + (pagata ? ` · pagata ${this._esc(f.data_pagamento)}` : '') + (f.note ? ` · ${this._esc(f.note)}` : '');
-      const btn = pagata ? '' : `<button class="mark" data-nr="${this._esc(f.nr)}" data-txt="${this._esc(f.categoria)} ${this._esc(f.periodo)}">Segna pagata</button>`;
+      const col = this._coloreCategoria(f.categoria);
+      const badge = pagata
+        ? `<div class="badge-paid">Pagato</div>`
+        : `<button class="mark" data-nr="${this._esc(f.nr)}" data-txt="${this._esc(f.categoria)} ${this._esc(f.periodo)}">Segna pagata</button>`;
       return `<div class="row ${pagata ? 'done' : ''}" data-nr="${this._esc(f.nr)}">
-        <div class="dot"></div>
-        <div class="txt"><div class="name">${this._esc(f.categoria)} · ${this._esc(f.periodo)}</div><div class="sub">${sub}</div></div>
-        <div class="side"><div class="amt">${this._euro(f.importo)}</div>${btn}</div>
+        <div class="dot" style="background:${pagata ? '#4ade80' : col}"></div>
+        <div class="txt"><div class="name" style="color:${col}">${this._esc(f.categoria)} · ${this._esc(f.periodo)}</div><div class="sub">${sub}</div></div>
+        <div class="side"><div class="amt">${this._euro(f.importo)}</div>${badge}</div>
       </div>`;
     }).join('') || '<div class="sub">Nessuna fattura con questi filtri</div>';
     r.getElementById('list').innerHTML = html;
