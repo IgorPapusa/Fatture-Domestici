@@ -1,4 +1,4 @@
-"""Integrazione Fatture (v1.0.13): API per leggere e pagare le fatture, e servizio della card."""
+"""Integrazione Fatture (v1.0.15): API per leggere e pagare le fatture, e servizio della card."""
 import base64
 import json
 import logging
@@ -65,6 +65,7 @@ class PagaView(HomeAssistantView):
         hass = request.app["hass"]
         body = await request.json()
         nr = int(body["nr"])
+        nota = (body.get("nota") or "").strip()
 
         data = await hass.async_add_executor_job(_leggi_json)
         fattura = next(
@@ -78,6 +79,9 @@ class PagaView(HomeAssistantView):
         record = dict(fattura)
         record["stato"] = "Pagato"
         record["data_pagamento"] = oggi
+        if nota:
+            precedente = (record.get("note") or "").strip()
+            record["note"] = f"{precedente} · {nota}" if precedente else nota
 
         codice, messaggio = await hass.async_add_executor_job(_aggiorna_riga, record)
         if codice != 0:
