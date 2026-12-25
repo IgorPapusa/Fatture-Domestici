@@ -1,5 +1,5 @@
-// Card Fatture (v1.0.8): legge /api/fatture/lista, filtra con persistenza localStorage + fallback memoria, e paga con /api/fatture/paga.
-const CARD_VERSION = '1.0.11';
+// Card Fatture (v1.0.12): legge /api/fatture/lista, filtra con persistenza localStorage + fallback memoria, e paga con /api/fatture/paga.
+const CARD_VERSION = '1.0.12';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const FILTRI_KEY = 'fatture-card-filtri';
 
@@ -21,10 +21,10 @@ class FattureCardBg extends HTMLElement {
         .tot {
           font-size: 15px; font-weight: 700; color: #f87171;
           border: 1.5px solid rgba(248,113,113,.45); border-radius: 14px;
-          padding: 10px 14px; margin-bottom: 12px; background: rgba(248,113,113,.08);
+          padding: 10px 14px; background: rgba(248,113,113,.08);
+          box-sizing: border-box;
         }
-        .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
-        .filters .wide { grid-column: 1 / -1; }
+        .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
         input, select {
           width: 100%; box-sizing: border-box; padding: 9px 10px; border-radius: 12px;
           border: 1.5px solid rgba(255,255,255,.15); background: rgba(0,0,0,.25);
@@ -36,10 +36,11 @@ class FattureCardBg extends HTMLElement {
         .f-mese { border-color: rgba(167,139,250,.75) !important; background: rgba(167,139,250,.16) !important; }
         .f-anno { border-color: rgba(45,212,191,.75) !important; background: rgba(45,212,191,.16) !important; }
         .row {
-          display: flex; align-items: center; gap: 10px;
+          display: flex; align-items: center; gap: 10px; height: 96px; box-sizing: border-box;
           border-radius: 14px; padding: 12px 14px; margin-bottom: 10px;
           border: 1.5px solid rgba(251,146,60,.45);
           background: linear-gradient(90deg, rgba(251,146,60,.12), rgba(251,146,60,.03));
+          cursor: pointer;
         }
         .row.done {
           border-color: rgba(74,222,128,.35);
@@ -51,20 +52,59 @@ class FattureCardBg extends HTMLElement {
         .txt { flex: 1; min-width: 0; }
         .name { font-size: 15px; font-weight: 700; color: #fff; }
         .sub { font-size: 12px; color: rgba(255,255,255,.6); margin-top: 3px; }
-        .amt { font-size: 15px; font-weight: 800; color: #fbbf24; white-space: nowrap; }
+        .txt .name, .txt .sub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .side { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 6px; flex: none; }
+        .amt { font-size: 14px; font-weight: 800; color: #fbbf24; white-space: nowrap; }
         .row.done .amt { color: #4ade80; }
         button {
           border: none; border-radius: 12px; padding: 8px 12px; cursor: pointer;
           font-weight: 700; font-size: 13px; color: #fff; font-family: inherit;
         }
         button.pay { background: linear-gradient(135deg, #22c55e, #15803d); box-shadow: 0 4px 12px rgba(34,197,94,.3); }
-        button.mark { background: linear-gradient(135deg, #fb923c, #ea580c); box-shadow: 0 4px 12px rgba(251,146,60,.3); white-space: nowrap; }
+        button.mark { background: linear-gradient(135deg, #fb923c, #ea580c); box-shadow: 0 4px 12px rgba(251,146,60,.3); white-space: nowrap; padding: 6px 10px; font-size: 12px; border-radius: 10px; }
         button.ref { background: rgba(255,255,255,.12); }
+
+        .head { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+        .head .left { display: flex; flex-direction: column; gap: 8px; }
+        .head .left .tot { width: 100%; }
+        .head .left .cerca { width: 100%; margin: 0; }
+        .head .left .pay { width: 100%; padding: 12px; }
+        .head .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .head .filters select { width: 100%; min-width: 0; }
+
+        @media (min-width: 700px) {
+          .head {
+            display: grid;
+            grid-template-columns: minmax(280px, 1.35fr) auto minmax(260px, 1.15fr);
+            gap: 12px;
+            align-items: start;
+          }
+          .head .left {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+          }
+          .head .left .tot,
+          .head .left .cerca {
+            width: 100%;
+          }
+          .head .left .pay {
+            width: auto;
+            white-space: nowrap;
+            padding: 11px 16px;
+            align-self: flex-start;
+          }
+          .head .filters {
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+          }
+        }
+
         ha-card.wide #list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         ha-card.wide .row { margin-bottom: 0; }
-        ha-card.wide .filters { grid-template-columns: 2fr 1fr 1fr 1fr 1fr; }
-        ha-card.wide .filters .wide { grid-column: auto; }
-        ha-card.wide .tot { display: inline-block; min-width: 260px; }
+        #list .row:nth-child(even) { background: linear-gradient(90deg, rgba(96,165,250,.14), rgba(96,165,250,.05)); }
+        #list .row:nth-child(odd) { background: linear-gradient(90deg, rgba(255,255,255,.04), rgba(255,255,255,.01)); }
+
         .wz-bar { display: flex; gap: 6px; margin-bottom: 14px; }
         .wz-bar div { flex: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,.15); }
         .wz-bar div.on { background: #60a5fa; }
@@ -99,41 +139,15 @@ class FattureCardBg extends HTMLElement {
         button.del { background: rgba(248,113,113,.18); color: #f87171; border: 1.5px solid rgba(248,113,113,.6); }
         button.del.armed { animation: blink .7s infinite; background: #dc2626; color: #fff; border-color: #fca5a5; }
         @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
-        .head { display: block; margin-bottom: 12px; }
-        .head .filters { margin-bottom: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        .head .filters select { width: 100%; min-width: 0; box-sizing: border-box; }
-        #list .row:nth-child(even) { background: linear-gradient(90deg, rgba(96,165,250,.14), rgba(96,165,250,.05)); }
-        #list .row:nth-child(odd) { background: linear-gradient(90deg, rgba(255,255,255,.04), rgba(255,255,255,.01)); }
-        @media (min-width: 700px) {
-          .head { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: stretch; }
-          .head .left { display: grid; grid-template-columns: 30% 1fr; grid-template-rows: auto auto; gap: 10px; align-items: stretch; }
-          .head .left .tot { grid-column: 1; grid-row: 1; margin-bottom: 0; display: flex; align-items: center; }
-          .head .left .pay { grid-column: 1; grid-row: 2; margin-bottom: 0; }
-          .head .left .cerca { grid-column: 2; grid-row: 2; width: 100%; box-sizing: border-box; }
-          .head .filters { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 0; }
-        }
-
-        .row { height: 96px; box-sizing: border-box; align-items: center; }
-        .txt { min-width: 0; }
-        .txt .name, .txt .sub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-        .side { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 6px; flex: none; }
-        .side .amt { font-size: 14px; }
-        .side button.mark { padding: 6px 10px; font-size: 12px; border-radius: 10px; }
-        .head .left { display: grid; grid-template-columns: 7fr 3fr; gap: 8px; align-items: stretch; margin-bottom: 6px; }
-        .head .left .pay { grid-column: 1 / -1; order: -1; margin-bottom: 0; }
-        .head .left .tot { grid-column: 1; margin-bottom: 0; }
-        .head .left .cerca { grid-column: 2; width: 100%; box-sizing: border-box; margin: 0; }
-        .head .filters { margin-top: 0; }
-        .row { cursor: pointer; }
       </style>
       <ha-card>
         <div class="top"><div class="tbox"><div class="title">Fatture</div><div class="ver">v${CARD_VERSION}</div></div><button class="ref" id="ref">Aggiorna</button></div>
         <div class="head">
           <div class="left">
             <div class="tot" id="tot"></div>
-            <button class="pay" id="nuova" style="width:100%;padding:12px">+ Nuova fattura</button>
             <input class="cerca" id="q" type="search" placeholder="Cerca fattura…">
           </div>
+          <button class="pay" id="nuova">+ Nuova fattura</button>
           <div class="filters">
             <select id="fcat" class="f-cat"><option value="">Tutte le categorie</option></select>
             <select id="fstato" class="f-stato">
@@ -301,10 +315,6 @@ class FattureCardBg extends HTMLElement {
       const sc = String(f.scadenza || '');
       if (anno && sc.slice(0, 4) !== anno) return false;
       if (mese && sc.slice(5, 7) !== mese) return false;
-      if (q) {
-        const testo = `${f.categoria} ${f.periodo} ${f.note || ''} ${f.nr}`.toLowerCase();
-        if (!testo.includes(q)) return false;
-      }
       return true;
     });
   }
