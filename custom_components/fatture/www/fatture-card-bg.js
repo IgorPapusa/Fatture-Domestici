@@ -1,5 +1,5 @@
 // Card Fatture (v1.0.8): legge /api/fatture/lista, filtra con persistenza localStorage + fallback memoria, e paga con /api/fatture/paga.
-const CARD_VERSION = '1.0.9';
+const CARD_VERSION = '1.0.10';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const FILTRI_KEY = 'fatture-card-filtri';
 
@@ -58,6 +58,7 @@ class FattureCardBg extends HTMLElement {
           font-weight: 700; font-size: 13px; color: #fff; font-family: inherit;
         }
         button.pay { background: linear-gradient(135deg, #22c55e, #15803d); box-shadow: 0 4px 12px rgba(34,197,94,.3); }
+        button.mark { background: linear-gradient(135deg, #fb923c, #ea580c); box-shadow: 0 4px 12px rgba(251,146,60,.3); white-space: nowrap; }
         button.ref { background: rgba(255,255,255,.12); }
         ha-card.wide #list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
         ha-card.wide .row { margin-bottom: 0; }
@@ -270,6 +271,12 @@ class FattureCardBg extends HTMLElement {
   _filtrate() {
     const r = this._root;
     const q = r.getElementById('q').value.trim().toLowerCase();
+    if (q) {
+      return (this._fatture || []).filter((f) => {
+        const testo = `${f.categoria} ${f.periodo} ${f.note || ''} ${f.nr}`.toLowerCase();
+        return testo.includes(q);
+      });
+    }
     const cat = r.getElementById('fcat').value;
     const stato = r.getElementById('fstato').value;
     const mese = r.getElementById('fmese').value;
@@ -303,7 +310,7 @@ class FattureCardBg extends HTMLElement {
     const html = ordinate.map((f) => {
       const pagata = f.stato === 'Pagato';
       const sub = `scad. ${this._esc(f.scadenza)}` + (pagata ? ` · pagata ${this._esc(f.data_pagamento)}` : '') + (f.note ? ` · ${this._esc(f.note)}` : '');
-      const btn = pagata ? '' : `<button class="pay" data-nr="${this._esc(f.nr)}" data-txt="${this._esc(f.categoria)} ${this._esc(f.periodo)}">Pagata</button>`;
+      const btn = pagata ? '' : `<button class="mark" data-nr="${this._esc(f.nr)}" data-txt="${this._esc(f.categoria)} ${this._esc(f.periodo)}">Segna pagata</button>`;
       return `<div class="row ${pagata ? 'done' : ''}" data-nr="${this._esc(f.nr)}">
         <div class="dot"></div>
         <div class="txt"><div class="name">${this._esc(f.categoria)} · ${this._esc(f.periodo)}</div><div class="sub">${sub}</div></div>
@@ -312,7 +319,7 @@ class FattureCardBg extends HTMLElement {
     }).join('') || '<div class="sub">Nessuna fattura con questi filtri</div>';
     r.getElementById('list').innerHTML = html;
 
-    r.querySelectorAll('#list button.pay').forEach((b) => {
+    r.querySelectorAll('#list button.mark').forEach((b) => {
       b.onclick = (ev) => { ev.stopPropagation(); this._paga(b.dataset.nr, b.dataset.txt, b); };
     });
     r.querySelectorAll('.row[data-nr]').forEach((row) => {
@@ -546,7 +553,7 @@ class FattureCardBg extends HTMLElement {
       alert('Errore: ' + this._dettaglio(e));
     } finally {
       this._inCorso = false;
-      if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = 'Pagata'; }
+      if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = 'Segna pagata'; }
     }
   }
 
