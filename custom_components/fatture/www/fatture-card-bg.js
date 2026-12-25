@@ -1,5 +1,5 @@
 // Card Fatture (v1.0.8): legge /api/fatture/lista, filtra con persistenza localStorage + fallback memoria, e paga con /api/fatture/paga.
-const CARD_VERSION = '1.0.10';
+const CARD_VERSION = '1.0.11';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const FILTRI_KEY = 'fatture-card-filtri';
 
@@ -112,6 +112,18 @@ class FattureCardBg extends HTMLElement {
           .head .left .cerca { grid-column: 2; grid-row: 2; width: 100%; box-sizing: border-box; }
           .head .filters { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 0; }
         }
+
+        .row { height: 96px; box-sizing: border-box; align-items: center; }
+        .txt { min-width: 0; }
+        .txt .name, .txt .sub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .side { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 6px; flex: none; }
+        .side .amt { font-size: 14px; }
+        .side button.mark { padding: 6px 10px; font-size: 12px; border-radius: 10px; }
+        .head .left { display: grid; grid-template-columns: 7fr 3fr; gap: 8px; align-items: stretch; margin-bottom: 6px; }
+        .head .left .pay { grid-column: 1 / -1; order: -1; margin-bottom: 0; }
+        .head .left .tot { grid-column: 1; margin-bottom: 0; }
+        .head .left .cerca { grid-column: 2; width: 100%; box-sizing: border-box; margin: 0; }
+        .head .filters { margin-top: 0; }
         .row { cursor: pointer; }
       </style>
       <ha-card>
@@ -314,7 +326,7 @@ class FattureCardBg extends HTMLElement {
       return `<div class="row ${pagata ? 'done' : ''}" data-nr="${this._esc(f.nr)}">
         <div class="dot"></div>
         <div class="txt"><div class="name">${this._esc(f.categoria)} · ${this._esc(f.periodo)}</div><div class="sub">${sub}</div></div>
-        <div class="amt">${this._euro(f.importo)}</div>${btn}
+        <div class="side"><div class="amt">${this._euro(f.importo)}</div>${btn}</div>
       </div>`;
     }).join('') || '<div class="sub">Nessuna fattura con questi filtri</div>';
     r.getElementById('list').innerHTML = html;
