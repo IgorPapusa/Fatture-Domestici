@@ -113,6 +113,7 @@ class FattureCardBg extends HTMLElement {
           min-width: 96px; text-align: center; box-sizing: border-box;
           white-space: nowrap; line-height: normal; user-select: none;
         }
+        .badge-paid, button.mark { height: 28px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
         button.ref { background: rgba(255,255,255,.12); }
 
         .head { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
@@ -679,14 +680,3 @@ class FattureCardBg extends HTMLElement {
 }
 
 if (!customElements.get('fatture-card-bg')) customElements.define('fatture-card-bg', FattureCardBg);
-
-manifest-v1.0.14
-{
-  "domain": "fatture",
-  "name": "Fatture",
-  "codeowners": [],
-  "documentation": "",
-  "iot_class": "local_polling",
-  "requirements": [],
-  "version": "1.0.14"
-}
