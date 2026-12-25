@@ -7,6 +7,7 @@ Dopo ogni modifica esporta /config/fatture/fatture.json, letto dal sensore
 sensor.fatture_dati (NON pubblico: non sta in /config/www).
 """
 import base64
+from copy import copy
 import json
 import os
 import sys
@@ -170,6 +171,9 @@ def main():
         riga = ultima_riga(ws, col_nr) + 1
         dati["nr"] = nr
         scrivi(ws, riga, dati, col)
+        # nuova riga: stessa formattazione della riga sopra (bordi, colori, font, allineamento)
+        for c in range(1, ws.max_column + 1):
+            ws.cell(row=riga, column=c)._style = copy(ws.cell(row=riga - 1, column=c)._style)
         log(f"add Nr {nr} {dati.get('categoria')} riga {riga}")
 
     elif azione in ("update", "delete"):

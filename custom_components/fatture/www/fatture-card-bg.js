@@ -1,5 +1,5 @@
 // Card Fatture (v1.0.8): legge /api/fatture/lista, filtra con persistenza localStorage + fallback memoria, e paga con /api/fatture/paga.
-const CARD_VERSION = '1.0.8';
+const CARD_VERSION = '1.0.9';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const FILTRI_KEY = 'fatture-card-filtri';
 
@@ -99,7 +99,10 @@ class FattureCardBg extends HTMLElement {
         button.del.armed { animation: blink .7s infinite; background: #dc2626; color: #fff; border-color: #fca5a5; }
         @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
         .head { display: block; margin-bottom: 12px; }
-        .head .filters { margin-bottom: 0; }
+        .head .filters { margin-bottom: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .head .filters select { width: 100%; min-width: 0; box-sizing: border-box; }
+        #list .row:nth-child(even) { background: linear-gradient(90deg, rgba(96,165,250,.14), rgba(96,165,250,.05)); }
+        #list .row:nth-child(odd) { background: linear-gradient(90deg, rgba(255,255,255,.04), rgba(255,255,255,.01)); }
         @media (min-width: 700px) {
           .head { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: stretch; }
           .head .left { display: grid; grid-template-columns: 30% 1fr; grid-template-rows: auto auto; gap: 10px; align-items: stretch; }

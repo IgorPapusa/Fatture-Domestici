@@ -1,4 +1,4 @@
-"""Integrazione Fatture (v1.0.6): API per leggere e pagare le fatture, e servizio della card."""
+"""Integrazione Fatture (v1.0.9): API per leggere e pagare le fatture, e servizio della card."""
 import base64
 import json
 import logging
@@ -6,11 +6,13 @@ import subprocess
 from datetime import date
 from pathlib import Path
 
+from aiohttp import web
 from homeassistant.components.http import HomeAssistantView, StaticPathConfig
 
 BASE = Path("/config/fatture")
 SCRIPT = BASE / "fatture_scrivi.py"
 JSON_FILE = BASE / "fatture.json"
+FILE_EXCEL = BASE / "Fatture.xlsm"
 CARD_DIR = Path(__file__).parent / "www"
 CARD_URL = "/fatture_card/fatture-card-bg.js"
 
@@ -146,6 +148,25 @@ class EliminaView(HomeAssistantView):
         return self.json({"ok": True})
 
 
+class ScaricaView(HomeAssistantView):
+    """GET /api/fatture/scarica: restituisce il file Fatture.xlsm (richiede token)."""
+
+    url = "/api/fatture/scarica"
+    name = "api:fatture:scarica"
+    requires_auth = True
+
+    async def get(self, request):
+        hass = request.app["hass"]
+        if not FILE_EXCEL.exists():
+            return self.json({"ok": False, "errore": "File Excel non trovato"}, status_code=404)
+        contenuto = await hass.async_add_executor_job(FILE_EXCEL.read_bytes)
+        return web.Response(
+            body=contenuto,
+            content_type="application/vnd.ms-excel.sheet.macroEnabled.12",
+            headers={"Content-Disposition": 'attachment; filename="Fatture.xlsm"'},
+        )
+
+
 async def async_setup(hass, config):
     """Avvio: registra le API e la card."""
     await hass.http.async_register_static_paths(
@@ -156,4 +177,5 @@ async def async_setup(hass, config):
     hass.http.register_view(ModificaView())
     hass.http.register_view(AggiungiView())
     hass.http.register_view(EliminaView())
+    hass.http.register_view(ScaricaView())
     return True
