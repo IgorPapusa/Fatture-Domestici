@@ -1,5 +1,5 @@
-// Card Fatture (v1.0.15): legge /api/fatture/lista, filtra con persistenza localStorage + fallback memoria, e paga con /api/fatture/paga.
-const CARD_VERSION = '1.0.15';
+// Card Fatture (v1.0.16): legge /api/fatture/lista, filtra con persistenza localStorage + fallback memoria, e paga con /api/fatture/paga.
+const CARD_VERSION = '1.0.16';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const FILTRI_KEY = 'fatture-card-filtri';
 
@@ -141,6 +141,9 @@ class FattureCardBg extends HTMLElement {
         :host(.light) .ov .box input, :host(.light) .ov .box select, :host(.light) .ov .box textarea { background: #ffffff; color: #0f172a; }
         :host(.light) .segt button, :host(.light) .pagbox textarea { background: #ffffff; color: #0f172a; }
         :host(.light) .pagbox textarea { border-color: rgba(15,23,42,.18); }
+        #cfg, #pag { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.6); align-items: center; justify-content: center; z-index: 100; padding: 16px; box-sizing: border-box; }
+        #cfg.open, #pag.open { display: flex; }
+        #cfg .box, #pag .box { width: 100%; max-width: 420px; background: #0f2a4a; border-radius: 18px; padding: 16px; border: 1.5px solid rgba(251,146,60,.45); box-sizing: border-box; color: #fff; }
         button.ref { background: rgba(255,255,255,.12); }
 
         .head { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
@@ -362,9 +365,9 @@ class FattureCardBg extends HTMLElement {
     r.getElementById('c_txt').value = t.txt || (t.mode === 'chiaro' ? '#1e293b' : '#ffffff');
   }
 
-  _apriCfg() { this._applicaTema(); this._root.getElementById('cfg').hidden = false; }
+  _apriCfg() { this._applicaTema(); this._root.getElementById('cfg').classList.add('open'); }
 
-  _chiudiCfg() { this._root.getElementById('cfg').hidden = true; }
+  _chiudiCfg() { this._root.getElementById('cfg').classList.remove('open'); }
 
   _coloreCategoria(cat) {
     const c0 = this._coloreBase(cat);
@@ -762,11 +765,11 @@ class FattureCardBg extends HTMLElement {
     const r = this._root;
     r.getElementById('p_txt').textContent = testo;
     r.getElementById('p_note').value = '';
-    r.getElementById('pag').hidden = false;
+    r.getElementById('pag').classList.add('open');
   }
 
   _chiudiPag() {
-    this._root.getElementById('pag').hidden = true;
+    this._root.getElementById('pag').classList.remove('open');
     this._pagNr = null;
   }
 
