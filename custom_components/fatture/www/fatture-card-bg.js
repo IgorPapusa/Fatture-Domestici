@@ -1,5 +1,5 @@
-// Card Fatture (v1.0.17): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
-const CARD_VERSION = '1.0.17';
+// Card Fatture (v1.0.19): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
+const CARD_VERSION = '1.0.19';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const GIORNI = ['lu','ma','me','gi','ve','sa','do'];
 const FILTRI_KEY = 'fatture-card-filtri';
@@ -16,7 +16,10 @@ class FattureCardBg extends HTMLElement {
   setConfig(config) {
     this._config = config || {};
     this._fatture = this._fatture || null;
-    this._cal = {};
+    this._cal = this._cal || {};
+    this._calCont = this._calCont || {};
+    this._calSempre = this._calSempre || {};
+    this._calAperto = this._calAperto || null;
     this._extra = this._leggiExtra();
     if (!this._root) {
       this._root = this.attachShadow({ mode: 'open' });
@@ -99,16 +102,17 @@ class FattureCardBg extends HTMLElement {
 </div>
 
 <div class="ov" id="ed">
-  <div class="box">
+  <div class="box edbox">
     <h3>Modifica fattura</h3>
-    <label>Categoria</label><input id="e_cat">
-    <label>Periodo</label><input id="e_per">
-    <label>Importo (€)</label><input id="e_imp" type="text" inputmode="decimal">
-    <label>Scadenza</label><div id="cal_e_sca"></div>
-    <label>Stato</label>
-    <select id="e_sta"><option value="Da Pagare">Da pagare</option><option value="Pagato">Pagato</option></select>
-    <label>Data pagamento</label><div id="cal_e_dp"></div>
-    <label>Note</label><textarea id="e_note"></textarea>
+    <div class="edgrid">
+      <div class="ef"><label>Categoria</label><input id="e_cat"></div>
+      <div class="ef"><label>Periodo</label><input id="e_per"></div>
+      <div class="ef"><label>Importo (€)</label><input id="e_imp" type="text" inputmode="decimal"></div>
+      <div class="ef"><label>Stato</label><select id="e_sta"><option value="Da Pagare">Da pagare</option><option value="Pagato">Pagato</option></select></div>
+      <div class="ef"><label>Scadenza</label><div id="cal_e_sca"></div></div>
+      <div class="ef"><label>Data pagamento</label><div id="cal_e_dp"></div></div>
+      <div class="ef full"><label>Note</label><textarea id="e_note"></textarea></div>
+    </div>
     <div class="acts">
       <button class="del" id="e_del">Elimina</button>
       <span class="sp"></span>
@@ -137,6 +141,18 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 .verrow{display:flex;align-items:center;gap:8px;margin-top:2px}
 .ver{font-size:11px;color:rgba(255,255,255,.45)}
 .gear{background:rgba(255,255,255,.12);border:none;border-radius:10px;width:26px;height:26px;padding:0;font-size:14px;color:inherit;cursor:pointer}
+.calfield{width:100%;display:flex;justify-content:space-between;align-items:center;background:rgba(0,0,0,.25);border:1.5px solid rgba(255,255,255,.15);border-radius:12px;padding:10px 12px;color:#fff;font-size:15px;cursor:pointer;font-family:inherit}
+.extras{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.1);border-radius:999px;padding:4px 6px 4px 10px;font-size:12px;color:#fff}
+.chip button{background:rgba(248,113,113,.25);border:none;border-radius:50%;width:20px;height:20px;color:#fff;font-weight:800;cursor:pointer;line-height:1;padding:0}
+.edgrid{display:block}
+.ef{margin-bottom:4px}
+.ef.full{grid-column:1/-1}
+@media (min-width:700px){
+  .edbox{max-width:780px}
+  .edgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+}
+
 .ref{background:rgba(255,255,255,.12);border:none;border-radius:12px;padding:8px 12px;color:#fff;font-weight:700;cursor:pointer}
 .head{display:block;margin-bottom:12px}
 .left{display:grid;grid-template-columns:7fr 3fr;gap:8px;align-items:stretch;margin-bottom:6px}
@@ -273,6 +289,8 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
     g('es_ok').onclick = () => this._chiudi('esito');
     // calendari: navigazione e scelta del giorno
     r.addEventListener('click', (e) => {
+      const op = e.target.closest('[data-copen]');
+      if (op) { this._calToggle(op.dataset.copen); return; }
       const nav = e.target.closest('[data-cnav]');
       if (nav) { const id = nav.closest('[data-cal]').dataset.cal; this._calMese(id, +nav.dataset.cnav); return; }
       const dg = e.target.closest('[data-cday]');
@@ -411,18 +429,36 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
     this._apri('esito');
   }
 
-  // ---- calendario scuro ----
-  _calInit(id, iso) {
+  // ---- calendario scuro (uno alla volta) ----
+  _calInit(id, iso, contId, sempre) {
     const d = iso ? new Date(iso + 'T00:00:00') : new Date();
     this._cal[id] = { sel: iso || '', y: d.getFullYear(), m: d.getMonth() };
-    return `<div class="calbox" data-cal="${id}">${this._calHTML(id)}</div>`;
+    this._calCont[id] = contId;
+    this._calSempre[id] = !!sempre;
+    this._calRender(id);
+  }
+
+  _calRender(id) {
+    const c = this._cal[id];
+    const box = this._root.getElementById(this._calCont[id]);
+    if (!c || !box) return;
+    const aperto = this._calSempre[id] || this._calAperto === id;
+    box.innerHTML = aperto
+      ? `<div class="calbox" data-cal="${id}">${this._calHTML(id)}</div>`
+      : `<button type="button" class="calfield" data-copen="${id}"><span>${c.sel ? this._fmt(c.sel) : 'Scegli data'}</span><span>📅</span></button>`;
+  }
+
+  _calToggle(id) {
+    this._calAperto = this._calAperto === id ? null : id;
+    Object.keys(this._cal).forEach((k) => this._calRender(k));
   }
 
   _calHTML(id) {
     const c = this._cal[id];
     const primo = (new Date(c.y, c.m, 1).getDay() + 6) % 7;
     const giorniMese = new Date(c.y, c.m + 1, 0).getDate();
-    const oggi = new Date(); const oggiIso = `${oggi.getFullYear()}-${String(oggi.getMonth()+1).padStart(2,'0')}-${String(oggi.getDate()).padStart(2,'0')}`;
+    const oggi = new Date();
+    const oggiIso = `${oggi.getFullYear()}-${String(oggi.getMonth()+1).padStart(2,'0')}-${String(oggi.getDate()).padStart(2,'0')}`;
     let celle = '';
     for (let i = 0; i < primo; i++) celle += '<span></span>';
     for (let d = 1; d <= giorniMese; d++) {
@@ -439,23 +475,19 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 
   _fmt(iso) { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; }
 
-  _calRedraw(id) {
-    const box = this._root.querySelector(`[data-cal="${id}"]`);
-    if (box) box.innerHTML = this._calHTML(id);
-  }
-
   _calMese(id, delta) {
     const c = this._cal[id];
     const d = new Date(c.y, c.m + delta, 1);
     c.y = d.getFullYear(); c.m = d.getMonth();
-    this._calRedraw(id);
+    this._calRender(id);
   }
 
   _calSet(id, iso) {
     const c = this._cal[id];
     c.sel = iso;
     if (iso) { const d = new Date(iso + 'T00:00:00'); c.y = d.getFullYear(); c.m = d.getMonth(); }
-    this._calRedraw(id);
+    if (!this._calSempre[id] && this._calAperto === id) this._calAperto = null;
+    this._calRender(id);
   }
 
   _calGet(id) { return (this._cal[id] && this._cal[id].sel) || ''; }
@@ -498,8 +530,9 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
     r.getElementById('e_imp').value = f.importo ?? '';
     r.getElementById('e_sta').value = f.stato === 'Pagato' ? 'Pagato' : 'Da Pagare';
     r.getElementById('e_note').value = f.note || '';
-    r.getElementById('cal_e_sca').innerHTML = this._calInit('e_sca', String(f.scadenza || '').slice(0, 10));
-    r.getElementById('cal_e_dp').innerHTML = this._calInit('e_dp', String(f.data_pagamento || '').slice(0, 10));
+    this._calAperto = null;
+    this._calInit('e_sca', String(f.scadenza || '').slice(0, 10), 'cal_e_sca', false);
+    this._calInit('e_dp', String(f.data_pagamento || '').slice(0, 10), 'cal_e_dp', false);
     this._apri('ed');
   }
 
@@ -595,6 +628,16 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
         `<button type="button" class="catb ${w.dati.categoria === c ? 'sel' : ''}" style="--c:${this._colore(c)}" data-cat="${this._esc(c)}">${this._esc(c)}</button>`).join('')}</div>
         <div class="addcat"><input id="wz_newcat" placeholder="Nuova tipologia…"><button type="button" class="addbtn" id="wz_addcat">+ Aggiungi</button></div>`;
       body.querySelectorAll('[data-cat]').forEach((b) => b.onclick = () => { w.dati.categoria = b.dataset.cat; this._wzRender(); });
+      if (this._extra.length) {
+        body.insertAdjacentHTML('beforeend', `<div class="extras">${this._extra.map((c) => `<span class="chip">${this._esc(c)} <button type="button" data-xcat="${this._esc(c)}">×</button></span>`).join('')}</div>`);
+        body.querySelectorAll('[data-xcat]').forEach((x) => x.onclick = () => {
+          const nome = x.dataset.xcat;
+          this._extra = this._extra.filter((c) => c !== nome);
+          try { localStorage.setItem('fatture-card-categorie', JSON.stringify(this._extra)); } catch (e) {}
+          if (w.dati.categoria === nome) w.dati.categoria = '';
+          this._wzRender();
+        });
+      }
       r.getElementById('wz_addcat').onclick = () => {
         const v = r.getElementById('wz_newcat').value.trim();
         if (!v) return;
@@ -615,9 +658,11 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
         w.dati.periodo = inp.value;
       });
     } else if (w.step === 2) {
-      body.innerHTML = this._calInit('wz_fat', w.dati.data_fattura || this._oggiIso());
+      body.innerHTML = '<div id="wz_cal"></div>';
+      this._calInit('wz_fat', w.dati.data_fattura || this._oggiIso(), 'wz_cal', true);
     } else if (w.step === 3) {
-      body.innerHTML = this._calInit('wz_sca', w.dati.scadenza || this._oggiIso(30));
+      body.innerHTML = '<div id="wz_cal"></div>';
+      this._calInit('wz_sca', w.dati.scadenza || this._oggiIso(30), 'wz_cal', true);
     } else if (w.step === 4) {
       body.innerHTML = `<label>Importo in euro</label><input id="wz_in" type="text" inputmode="decimal" placeholder="0,00" value="${this._esc(w.dati.importo ?? '')}">`;
     } else {

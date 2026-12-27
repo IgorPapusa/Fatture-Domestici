@@ -1,4 +1,4 @@
-"""Integrazione Fatture (v1.0.15): API per leggere e pagare le fatture, e servizio della card."""
+"""Integrazione Fatture (v1.0.19): API per leggere e pagare le fatture, e servizio della card."""
 import base64
 import json
 import logging
@@ -39,6 +39,39 @@ def _togli_dal_json(nr):
     tmp = JSON_FILE.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(dati, ensure_ascii=False), encoding="utf-8")
     tmp.replace(JSON_FILE)
+
+
+def _versione():
+    """Legge la versione dal manifest, così l'URL della card cambia a ogni aggiornamento."""
+    try:
+        dati = json.loads((Path(__file__).parent / "manifest.json").read_text(encoding="utf-8"))
+        return dati.get("version", "0")
+    except (OSError, ValueError):
+        return "0"
+
+
+async def _registra_risorsa(hass):
+    """Registra la card in Lovelace con ?v=versione, come fanno le altre card: aggiornamento automatico."""
+    url = f"{CARD_URL}?v={_versione()}"
+    try:
+        lovelace = hass.data.get("lovelace")
+        risorse = getattr(lovelace, "resources", None)
+        if risorse is None and isinstance(lovelace, dict):
+            risorse = lovelace.get("resources")
+        if risorse is None:
+            _LOGGER.warning("Risorse Lovelace non disponibili: registra la card a mano")
+            return
+        if not risorse.loaded:
+            await risorse.async_load()
+        for voce in risorse.async_items():
+            if voce["url"].split("?")[0] == CARD_URL:
+                if voce["url"] != url:
+                    await risorse.async_update_item(voce["id"], {"res_type": "module", "url": url})
+                return
+        await risorse.async_create_item({"res_type": "module", "url": url})
+        _LOGGER.info("Card Fatture registrata: %s", url)
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("Impossibile registrare la card Fatture in Lovelace")
 
 
 class ListaView(HomeAssistantView):
@@ -182,4 +215,5 @@ async def async_setup(hass, config):
     hass.http.register_view(AggiungiView())
     hass.http.register_view(EliminaView())
     hass.http.register_view(ScaricaView())
+    hass.async_create_task(_registra_risorsa(hass))
     return True
