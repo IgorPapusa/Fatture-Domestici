@@ -1,5 +1,5 @@
-// Card Fatture (v1.0.19): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
-const CARD_VERSION = '1.0.19';
+// Card Fatture (v1.0.20): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
+const CARD_VERSION = '1.0.20';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const GIORNI = ['lu','ma','me','gi','ve','sa','do'];
 const FILTRI_KEY = 'fatture-card-filtri';
@@ -71,6 +71,7 @@ class FattureCardBg extends HTMLElement {
     <div class="segt"><button id="t_scuro">Scuro</button><button id="t_chiaro">Chiaro</button></div>
     <div class="cfgrow">Colore sfondo <input type="color" id="c_bg"></div>
     <div class="cfgrow">Colore testo <input type="color" id="c_txt"></div>
+    <div class="cfgsec"><b>Tipologie aggiunte</b><div class="extras" id="cfg_extras"></div></div>
     <div class="nav"><button class="sec" id="c_reset">Ripristina</button><button class="pay" id="c_ok">Fatto</button></div>
   </div>
 </div>
@@ -109,8 +110,8 @@ class FattureCardBg extends HTMLElement {
       <div class="ef"><label>Periodo</label><input id="e_per"></div>
       <div class="ef"><label>Importo (€)</label><input id="e_imp" type="text" inputmode="decimal"></div>
       <div class="ef"><label>Stato</label><select id="e_sta"><option value="Da Pagare">Da pagare</option><option value="Pagato">Pagato</option></select></div>
-      <div class="ef"><label>Scadenza</label><div id="cal_e_sca"></div></div>
-      <div class="ef"><label>Data pagamento</label><div id="cal_e_dp"></div></div>
+      <div class="ef full"><label>Scadenza</label><div id="cal_e_sca"></div></div>
+      <div class="ef full"><label>Data pagamento</label><div id="cal_e_dp"></div></div>
       <div class="ef full"><label>Note</label><textarea id="e_note"></textarea></div>
     </div>
     <div class="acts">
@@ -148,8 +149,10 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 .edgrid{display:block}
 .ef{margin-bottom:4px}
 .ef.full{grid-column:1/-1}
+.cfgsec{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.12)}
+.cfgsec b{font-size:13px;color:rgba(255,255,255,.8)}
 @media (min-width:700px){
-  .edbox{max-width:780px}
+  .edbox{max-width:920px}
   .edgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
 }
 
@@ -286,6 +289,10 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
     g('e_no').onclick = () => this._chiudi('ed');
     g('e_ok').onclick = () => this._salvaModifica();
     g('e_del').onclick = () => this._eliminaClick();
+    g('e_sta').onchange = (e) => {
+      if (e.target.value === 'Pagato') this._calSet('e_dp', this._oggiIso());
+      else this._calSet('e_dp', '');
+    };
     g('es_ok').onclick = () => this._chiudi('esito');
     // calendari: navigazione e scelta del giorno
     r.addEventListener('click', (e) => {
@@ -415,7 +422,23 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
   }
 
   // ---- popup generici ----
-  _apri(id) { this._root.getElementById(id).classList.add('open'); }
+  _apri(id) {
+    if (id === 'cfg') this._renderExtras();
+    this._root.getElementById(id).classList.add('open');
+  }
+
+  _renderExtras() {
+    const box = this._root.getElementById('cfg_extras');
+    if (!box) return;
+    if (!this._extra.length) { box.innerHTML = '<span class="sub">Nessuna tipologia aggiunta</span>'; return; }
+    box.innerHTML = this._extra.map((c) => `<span class="chip">${this._esc(c)} <button type="button" data-xcat="${this._esc(c)}">×</button></span>`).join('');
+    box.querySelectorAll('[data-xcat]').forEach((x) => x.onclick = () => {
+      const nome = x.dataset.xcat;
+      this._extra = this._extra.filter((c) => c !== nome);
+      try { localStorage.setItem('fatture-card-categorie', JSON.stringify(this._extra)); } catch (e) {}
+      this._renderExtras();
+    });
+  }
   _chiudi(id) {
     this._root.getElementById(id).classList.remove('open');
     if (id === 'pag') this._pagNr = null;
@@ -427,6 +450,8 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
     r.getElementById('es_t').textContent = titolo;
     r.getElementById('es_d').innerHTML = dettagli;
     this._apri('esito');
+    clearTimeout(this._esitoT);
+    this._esitoT = setTimeout(() => this._chiudi('esito'), 2000);
   }
 
   // ---- calendario scuro (uno alla volta) ----
@@ -547,7 +572,7 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
       importo: Number(String(r.getElementById('e_imp').value || '0').replace(',', '.')),
       scadenza: this._calGet('e_sca'),
       stato: r.getElementById('e_sta').value,
-      data_pagamento: this._calGet('e_dp') || null,
+      data_pagamento: (r.getElementById('e_sta').value === 'Pagato' ? (this._calGet('e_dp') || this._oggiIso()) : null),
       note: r.getElementById('e_note').value.trim(),
     };
     try {
@@ -628,16 +653,7 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
         `<button type="button" class="catb ${w.dati.categoria === c ? 'sel' : ''}" style="--c:${this._colore(c)}" data-cat="${this._esc(c)}">${this._esc(c)}</button>`).join('')}</div>
         <div class="addcat"><input id="wz_newcat" placeholder="Nuova tipologia…"><button type="button" class="addbtn" id="wz_addcat">+ Aggiungi</button></div>`;
       body.querySelectorAll('[data-cat]').forEach((b) => b.onclick = () => { w.dati.categoria = b.dataset.cat; this._wzRender(); });
-      if (this._extra.length) {
-        body.insertAdjacentHTML('beforeend', `<div class="extras">${this._extra.map((c) => `<span class="chip">${this._esc(c)} <button type="button" data-xcat="${this._esc(c)}">×</button></span>`).join('')}</div>`);
-        body.querySelectorAll('[data-xcat]').forEach((x) => x.onclick = () => {
-          const nome = x.dataset.xcat;
-          this._extra = this._extra.filter((c) => c !== nome);
-          try { localStorage.setItem('fatture-card-categorie', JSON.stringify(this._extra)); } catch (e) {}
-          if (w.dati.categoria === nome) w.dati.categoria = '';
-          this._wzRender();
-        });
-      }
+
       r.getElementById('wz_addcat').onclick = () => {
         const v = r.getElementById('wz_newcat').value.trim();
         if (!v) return;
