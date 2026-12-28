@@ -1,5 +1,5 @@
-// Card Fatture (v1.27): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
-const CARD_VERSION = '1.27';
+// Card Fatture (v1.28): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
+const CARD_VERSION = '1.28';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const GIORNI = ['lu','ma','me','gi','ve','sa','do'];
 const FILTRI_KEY = 'fatture-card-filtri';
@@ -204,7 +204,10 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 #list .row:nth-child(odd){background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.01))}
 .row.done{opacity:.75;border-color:rgba(74,222,128,.35)}
 .dot{width:10px;height:10px;border-radius:50%;background:#fbbf24;flex:none}
-.row.done .dot{background:#4ade80}
+.numf{position:absolute;top:8px;left:12px;font-size:12px;font-weight:800;color:#fb923c}
+.row.done .numf{color:#4ade80}
+.row.urgent{animation:bordoPulse 1.2s ease-in-out infinite}
+@keyframes bordoPulse{0%,100%{border-color:rgba(251,146,60,.45);box-shadow:0 0 0 0 rgba(251,146,60,0)}50%{border-color:#fb923c;box-shadow:0 0 12px 2px rgba(251,146,60,.7)}}
 .txt{flex:1;min-width:0}
 .name,.sub{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .name{font-size:15px;font-weight:700}
@@ -289,7 +292,7 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
   .head .left{display:contents}
   .head .tot{grid-column:1;grid-row:1;order:0}
   .head .sbox{grid-column:1;grid-row:2;order:0}
-  .head #nuova{grid-column:2;grid-row:1 / span 2;align-self:center;order:0;width:100%;margin:0;padding:18px 12px}
+  .head #nuova{grid-column:2;grid-row:2;align-self:stretch;order:0;width:100%;margin:0;padding:9px 10px;font-size:14px}
   .head .filters{grid-column:3;grid-row:1 / span 2;order:0;margin-top:0;grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 `;
@@ -452,13 +455,16 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
     const totale = daPagare.reduce((s, f) => s + Number(f.importo || 0), 0);
     r.getElementById('tot').textContent = 'Da pagare: ' + this._euro(totale) + ' · ' + daPagare.length + ' fatture';
     const lista = this._filtrate().sort((a, b) => (a.stato === 'Pagato') - (b.stato === 'Pagato') || String(a.scadenza).localeCompare(String(b.scadenza)));
+    const oggiMs = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); })();
     r.getElementById('list').innerHTML = lista.map((f) => {
       const pagata = f.stato === 'Pagato';
+      const scMs = f.scadenza ? new Date(String(f.scadenza).slice(0, 10) + 'T00:00:00').getTime() : NaN;
+      const urgente = !pagata && !isNaN(scMs) && (scMs - oggiMs) / 86400000 < 2;
       const col = this._colore(f.categoria);
       const sub = `scad. ${this._esc(f.scadenza)}` + (pagata ? ` · pagata ${this._esc(f.data_pagamento)}` : '') + (f.note ? ` · ${this._esc(f.note)}` : '');
       const btn = pagata ? '<span class="paidtag">Pagato</span>' : `<button class="mark" data-nr="${this._esc(f.nr)}" data-txt="${this._esc(f.categoria)} ${this._esc(f.periodo)}">Segna pagata</button>`;
-      return `<div class="row ${pagata ? 'done' : ''}" data-nr="${this._esc(f.nr)}">
-        <div class="dot"></div>
+      return `<div class="row ${pagata ? 'done' : ''} ${urgente ? 'urgent' : ''}" data-nr="${this._esc(f.nr)}">
+        <div class="numf">#${this._esc(f.nr)}</div>
         <div class="txt"><div class="name" style="color:${col}">${this._esc(f.categoria)} · ${this._esc(f.periodo)}</div><div class="sub">${sub}</div></div>
         <div class="side"><div class="amt">${this._euro(f.importo)}</div>${btn}</div>
       </div>`;
