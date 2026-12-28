@@ -1,4 +1,4 @@
-"""Integrazione Fatture (v1.0.21): API per leggere e pagare le fatture, e servizio della card."""
+"""Integrazione Fatture (v1.0.22): API per leggere e pagare le fatture, e servizio della card."""
 import base64
 import json
 import logging
@@ -13,6 +13,10 @@ BASE = Path("/config/fatture")
 SCRIPT = BASE / "fatture_scrivi.py"
 JSON_FILE = BASE / "fatture.json"
 FILE_EXCEL = BASE / "Fatture.xlsm"
+CATEGORIE_FILE = BASE / "categorie.json"
+COLORI_EXTRA = ["#f87171","#34d399","#818cf8","#a3e635","#fdba74","#67e8f9","#c4b5fd","#fb7185","#86efac","#fde047","#94a3b8","#d946ef"]
+CAT_BASE = ["Luce","Gas","Acqua","Tari","Scuola Alessio","Scuola Andreas","Bollo Auto","Revisione Auto","Assicurazioni Auto","Lavori Auto"]
+COLORI_BASE = ["#a78bfa","#4ade80","#38bdf8","#2dd4bf","#fb923c","#60a5fa","#cbd5e1","#f472b6","#e879f9","#facc15"]
 CARD_DIR = Path(__file__).parent / "www"
 CARD_URL = "/fatture_card/fatture-card-bg.js"
 
@@ -72,6 +76,88 @@ async def _registra_risorsa(hass):
         _LOGGER.info("Card Fatture registrata: %s", url)
     except Exception:  # noqa: BLE001
         _LOGGER.exception("Impossibile registrare la card Fatture in Lovelace")
+
+
+def _leggi_categorie():
+    try:
+        return json.loads(CATEGORIE_FILE.read_text(encoding="utf-8")).get("extra", [])
+    except (OSError, ValueError):
+        return []
+
+
+def _scrivi_categorie(extra):
+    CATEGORIE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = CATEGORIE_FILE.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps({"extra": extra}, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(CATEGORIE_FILE)
+
+
+def _colore_libero(extra):
+    """Sceglie un colore non usato né dalle tipologie base né da quelle già aggiunte."""
+    usati = set(COLORI_BASE) | {e.get("colore") for e in extra}
+    for c in COLORI_EXTRA:
+        if c not in usati:
+            return c
+    return "#" + "".join(f"{(hash(str(len(extra)))+i*37) % 256:02x}" for i in range(3))
+
+
+class CategorieView(HomeAssistantView):
+    """GET /api/fatture/categorie: tipologie aggiunte (condivise tra tutti i dispositivi)."""
+
+    url = "/api/fatture/categorie"
+    name = "api:fatture:categorie"
+    requires_auth = True
+
+    async def get(self, request):
+        hass = request.app["hass"]
+        extra = await hass.async_add_executor_job(_leggi_categorie)
+        return self.json({"extra": extra})
+
+
+class CategorieAggiungiView(HomeAssistantView):
+    """POST /api/fatture/categorie/aggiungi  body: {"nome": "..."}"""
+
+    url = "/api/fatture/categorie/aggiungi"
+    name = "api:fatture:categorie:aggiungi"
+    requires_auth = True
+
+    async def post(self, request):
+        hass = request.app["hass"]
+        body = await request.json()
+        nome = str(body.get("nome", "")).strip()
+        if not nome:
+            return self.json({"ok": False, "errore": "Nome mancante"}, status_code=400)
+
+        def _aggiungi():
+            extra = _leggi_categorie()
+            if not any(e.get("nome") == nome for e in extra) and nome not in CAT_BASE:
+                extra.append({"nome": nome, "colore": _colore_libero(extra)})
+                _scrivi_categorie(extra)
+            return extra
+
+        extra = await hass.async_add_executor_job(_aggiungi)
+        return self.json({"ok": True, "extra": extra})
+
+
+class CategorieEliminaView(HomeAssistantView):
+    """POST /api/fatture/categorie/elimina  body: {"nome": "..."}"""
+
+    url = "/api/fatture/categorie/elimina"
+    name = "api:fatture:categorie:elimina"
+    requires_auth = True
+
+    async def post(self, request):
+        hass = request.app["hass"]
+        body = await request.json()
+        nome = str(body.get("nome", "")).strip()
+
+        def _elimina():
+            extra = [e for e in _leggi_categorie() if e.get("nome") != nome]
+            _scrivi_categorie(extra)
+            return extra
+
+        extra = await hass.async_add_executor_job(_elimina)
+        return self.json({"ok": True, "extra": extra})
 
 
 class ListaView(HomeAssistantView):
@@ -215,5 +301,8 @@ async def async_setup(hass, config):
     hass.http.register_view(AggiungiView())
     hass.http.register_view(EliminaView())
     hass.http.register_view(ScaricaView())
+    hass.http.register_view(CategorieView())
+    hass.http.register_view(CategorieAggiungiView())
+    hass.http.register_view(CategorieEliminaView())
     hass.async_create_task(_registra_risorsa(hass))
     return True

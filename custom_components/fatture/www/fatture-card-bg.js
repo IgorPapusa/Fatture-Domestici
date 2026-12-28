@@ -1,5 +1,5 @@
-// Card Fatture (v1.0.21): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
-const CARD_VERSION = '1.0.21';
+// Card Fatture (v1.0.22): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
+const CARD_VERSION = '1.0.22';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const GIORNI = ['lu','ma','me','gi','ve','sa','do'];
 const FILTRI_KEY = 'fatture-card-filtri';
@@ -20,7 +20,7 @@ class FattureCardBg extends HTMLElement {
     this._calCont = this._calCont || {};
     this._calSempre = this._calSempre || {};
     this._calAperto = this._calAperto || null;
-    this._extra = this._leggiExtra();
+    this._extra = this._extra || [];
     if (!this._root) {
       this._root = this.attachShadow({ mode: 'open' });
       this._root.innerHTML = this._html();
@@ -154,6 +154,14 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 @media (min-width:700px){
   .edbox{max-width:920px}
   .edgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+}
+
+.filters select option,.box select option{background:#0f2a4a;color:#fff}
+.chip{border-radius:999px}
+@media (min-width:700px){
+  .head{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+  .head .left{display:grid;grid-template-columns:1fr;gap:10px}
+  .head .filters{margin-top:0;grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
 .ref{background:rgba(255,255,255,.12);border:none;border-radius:12px;padding:8px 12px;color:#fff;font-weight:700;cursor:pointer}
@@ -316,6 +324,8 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
     try {
       const data = await this._hass.callApi('GET', 'fatture/lista');
       this._fatture = data.fatture || [];
+      const cat = await this._hass.callApi('GET', 'fatture/categorie');
+      this._extra = cat.extra || [];
       this._riempiFiltri();
       this._ripristinaFiltri();
       this._draw();
@@ -336,13 +346,13 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 
   _tutteCategorie() {
     const dai = (this._fatture || []).map((f) => f.categoria).filter(Boolean);
-    return [...new Set([...CAT_BASE, ...this._extra, ...dai])];
+    return [...new Set([...CAT_BASE, ...this._extra.map((e) => e.nome), ...dai])];
   }
 
   _colore(cat) {
     if (CAT_COLOR[cat]) return CAT_COLOR[cat];
-    const i = this._extra.indexOf(cat);
-    return PALETTE[(i < 0 ? 0 : i) % PALETTE.length];
+    const e = this._extra.find((x) => x.nome === cat);
+    return e ? e.colore : '#94a3b8';
   }
 
   _leggiExtra() {
@@ -437,13 +447,17 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
     const box = this._root.getElementById('cfg_extras');
     if (!box) return;
     if (!this._extra.length) { box.innerHTML = '<span class="sub">Nessuna tipologia aggiunta</span>'; return; }
-    box.innerHTML = this._extra.map((c) => `<span class="chip">${this._esc(c)} <button type="button" data-xcat="${this._esc(c)}">×</button></span>`).join('');
-    box.querySelectorAll('[data-xcat]').forEach((x) => x.onclick = () => {
-      const nome = x.dataset.xcat;
-      this._extra = this._extra.filter((c) => c !== nome);
-      try { localStorage.setItem('fatture-card-categorie', JSON.stringify(this._extra)); } catch (e) {}
+    box.innerHTML = this._extra.map((e) => `<span class="chip" style="border:1.5px solid ${e.colore};color:${e.colore}">${this._esc(e.nome)} <button type="button" data-xcat="${this._esc(e.nome)}">×</button></span>`).join('');
+    box.querySelectorAll('[data-xcat]').forEach((x) => x.onclick = () => this._eliminaCategoria(x.dataset.xcat));
+  }
+
+  async _eliminaCategoria(nome) {
+    try {
+      const res = await this._hass.callApi('POST', 'fatture/categorie/elimina', { nome });
+      this._extra = res.extra || [];
       this._renderExtras();
-    });
+      this._riempiFiltri();
+    } catch (e) { alert('Errore: ' + this._dettaglio(e)); }
   }
   _chiudi(id) {
     this._root.getElementById(id).classList.remove('open');
@@ -663,12 +677,13 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
       r.getElementById('wz_addcat').onclick = () => {
         const v = r.getElementById('wz_newcat').value.trim();
         if (!v) return;
-        if (!this._tutteCategorie().includes(v)) {
-          this._extra.push(v);
-          try { localStorage.setItem('fatture-card-categorie', JSON.stringify(this._extra)); } catch (e) {}
-        }
         w.dati.categoria = v;
-        this._wzRender();
+        this._root.getElementById('wz_addcat').disabled = true;
+        this._hass.callApi('POST', 'fatture/categorie/aggiungi', { nome: v }).then((res) => {
+          this._extra = res.extra || [];
+          this._wzRender();
+        }).catch((e) => { alert('Errore: ' + this._dettaglio(e)); });
+        return;
       };
     } else if (w.step === 1) {
       const tipi = ['Mensile','Bimestrale','Trimestrale','Semestrale','Annuale','Biennale'];
