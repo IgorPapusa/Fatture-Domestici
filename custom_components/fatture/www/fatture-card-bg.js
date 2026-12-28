@@ -1,5 +1,5 @@
-// Card Fatture (v1.26): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
-const CARD_VERSION = '1.26';
+// Card Fatture (v1.27): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
+const CARD_VERSION = '1.27';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const GIORNI = ['lu','ma','me','gi','ve','sa','do'];
 const FILTRI_KEY = 'fatture-card-filtri';
@@ -167,13 +167,6 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 
 .filters select option,.box select option{background:#0f2a4a;color:#fff}
 .chip{border-radius:999px}
-@media (min-width:700px){
-  .head{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
-  .head #nuova{grid-column:2;grid-row:1;order:0;margin:0}
-  .head .tot{grid-column:1;grid-row:1;order:0}
-  .head .sbox{grid-column:1;grid-row:2;order:0}
-  .head .filters{grid-column:2;grid-row:2;margin-top:0;grid-template-columns:repeat(2,minmax(0,1fr))}
-}
 
 .catfield{width:100%;display:flex;justify-content:space-between;align-items:center;background:rgba(0,0,0,.25);border:1.5px solid rgba(255,255,255,.15);border-radius:12px;padding:10px 12px;color:#fff;font-size:15px;cursor:pointer;font-family:inherit}
 .ed-edit{font-size:12px;color:#93c5fd;font-weight:700}
@@ -291,6 +284,14 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 :host(.light) .box label{color:#475569}
 :host(.light) .calbox{background:#f1f5f9}
 :host(.light) .calday{color:#0f172a}
+@media (min-width:700px){
+  .head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);column-gap:12px;row-gap:10px;align-items:start}
+  .head .left{display:contents}
+  .head .tot{grid-column:1;grid-row:1;order:0}
+  .head .sbox{grid-column:1;grid-row:2;order:0}
+  .head #nuova{grid-column:2;grid-row:1 / span 2;align-self:center;order:0;width:100%;margin:0;padding:18px 12px}
+  .head .filters{grid-column:3;grid-row:1 / span 2;order:0;margin-top:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 `;
   }
 
