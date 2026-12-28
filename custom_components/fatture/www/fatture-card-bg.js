@@ -1,5 +1,5 @@
-// Card Fatture (v1.0.20): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
-const CARD_VERSION = '1.0.20';
+// Card Fatture (v1.0.21): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
+const CARD_VERSION = '1.0.21';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const GIORNI = ['lu','ma','me','gi','ve','sa','do'];
 const FILTRI_KEY = 'fatture-card-filtri';
@@ -51,7 +51,7 @@ class FattureCardBg extends HTMLElement {
     <div class="left">
       <button class="pay" id="nuova">+ Nuova fattura</button>
       <div class="tot" id="tot"></div>
-      <input class="cerca" id="q" type="search" placeholder="Cerca in tutte le fatture…">
+      <div class="sbox" id="sbox"><input class="cerca" id="q" type="search" placeholder="Cerca in tutte le fatture…"><button type="button" class="xclr" id="qx" title="Cancella">×</button></div>
     </div>
     <div class="filters">
       <select id="fcat" class="f-cat"></select>
@@ -158,10 +158,13 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 
 .ref{background:rgba(255,255,255,.12);border:none;border-radius:12px;padding:8px 12px;color:#fff;font-weight:700;cursor:pointer}
 .head{display:block;margin-bottom:12px}
-.left{display:grid;grid-template-columns:7fr 3fr;gap:8px;align-items:stretch;margin-bottom:6px}
+.left{display:grid;grid-template-columns:1fr;gap:8px;align-items:stretch;margin-bottom:6px}
 .left .pay{grid-column:1/-1;order:-1}
 .left .tot{grid-column:1;border:1.5px solid rgba(248,113,113,.45);border-radius:14px;padding:10px 14px;font-size:15px;font-weight:700;color:#f87171;background:rgba(248,113,113,.08)}
-.left .cerca{grid-column:2;width:100%;box-sizing:border-box;padding:9px 10px;border-radius:12px;border:1.5px solid rgba(255,255,255,.15);background:rgba(0,0,0,.25);color:#fff;font-size:14px}
+.sbox{position:relative;grid-column:1/-1}
+.xclr{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:26px;height:26px;border-radius:50%;border:none;background:rgba(255,255,255,.22);color:#fff;font-size:16px;line-height:1;cursor:pointer;padding:0;display:none}
+.sbox.on .xclr{display:block}
+.left .cerca{grid-column:1/-1;width:100%;box-sizing:border-box;padding-right:40px;padding:9px 10px;border-radius:12px;border:1.5px solid rgba(255,255,255,.15);background:rgba(0,0,0,.25);color:#fff;font-size:14px}
 .filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
 .filters select{width:100%;min-width:0;box-sizing:border-box;padding:9px 10px;border-radius:12px;border:1.5px solid rgba(255,255,255,.15);background:rgba(0,0,0,.25);color:#fff;font-size:14px}
 .f-cat{border-color:rgba(96,165,250,.75)!important;background:rgba(96,165,250,.16)!important}
@@ -265,7 +268,9 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
     g('ref').onclick = () => this._load();
     g('gear').onclick = () => this._apri('cfg');
     g('nuova').onclick = () => this._wzApri();
-    g('q').addEventListener('input', () => { this._salvaFiltri(); this._draw(); });
+    const aggiornaX = () => g('sbox').classList.toggle('on', g('q').value.length > 0);
+    g('q').addEventListener('input', () => { aggiornaX(); this._salvaFiltri(); this._draw(); });
+    g('qx').onclick = () => { g('q').value = ''; aggiornaX(); this._salvaFiltri(); this._draw(); g('q').focus(); };
     ['fcat','fstato','fmese','fanno'].forEach((id) => g(id).addEventListener('change', () => { this._salvaFiltri(); this._draw(); }));
     g('list').addEventListener('click', (e) => {
       const mk = e.target.closest('button.mark');
@@ -371,6 +376,7 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
       if (!f) return;
       const r = this._root;
       r.getElementById('q').value = f.q || '';
+      r.getElementById('sbox').classList.toggle('on', !!f.q);
       ['fcat','fstato','fmese','fanno'].forEach((id) => {
         const sel = r.getElementById(id);
         const v = f[id] || '';
