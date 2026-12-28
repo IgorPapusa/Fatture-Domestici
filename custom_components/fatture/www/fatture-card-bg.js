@@ -1,5 +1,5 @@
-// Card Fatture (v1.0.22): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
-const CARD_VERSION = '1.0.22';
+// Card Fatture (v1.0.23): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
+const CARD_VERSION = '1.0.23';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const GIORNI = ['lu','ma','me','gi','ve','sa','do'];
 const FILTRI_KEY = 'fatture-card-filtri';
@@ -47,9 +47,9 @@ class FattureCardBg extends HTMLElement {
     </div>
     <button class="ref" id="ref">Aggiorna</button>
   </div>
+  <button class="pay" id="nuova" style="width:100%;margin-bottom:12px">+ Nuova fattura</button>
   <div class="head">
     <div class="left">
-      <button class="pay" id="nuova">+ Nuova fattura</button>
       <div class="tot" id="tot"></div>
       <div class="sbox" id="sbox"><input class="cerca" id="q" type="search" placeholder="Cerca in tutte le fatture…"><button type="button" class="xclr" id="qx" title="Cancella">×</button></div>
     </div>
@@ -106,7 +106,7 @@ class FattureCardBg extends HTMLElement {
   <div class="box edbox">
     <h3>Modifica fattura</h3>
     <div class="edgrid">
-      <div class="ef"><label>Categoria</label><input id="e_cat"></div>
+      <div class="ef"><label>Categoria</label><input id="e_cat" type="hidden"><button type="button" class="catfield" id="e_catbtn"><span id="e_catlbl"></span><span class="ed-edit">✎ Modifica</span></button></div>
       <div class="ef"><label>Periodo</label><input id="e_per"></div>
       <div class="ef"><label>Importo (€)</label><input id="e_imp" type="text" inputmode="decimal"></div>
       <div class="ef"><label>Stato</label><select id="e_sta"><option value="Da Pagare">Da pagare</option><option value="Pagato">Pagato</option></select></div>
@@ -120,6 +120,15 @@ class FattureCardBg extends HTMLElement {
       <button class="sec" id="e_no">Annulla</button>
       <button class="nx" id="e_ok">Salva</button>
     </div>
+  </div>
+</div>
+
+<div class="ov" id="catpop">
+  <div class="box">
+    <h3>Scegli tipologia</h3>
+    <div class="cats" id="cp_list"></div>
+    <div class="addcat"><input id="cp_new" placeholder="Nuova tipologia…"><button type="button" class="addbtn" id="cp_add">+ Aggiungi</button></div>
+    <div class="nav"><button class="sec" id="cp_no">Chiudi</button></div>
   </div>
 </div>
 
@@ -163,6 +172,13 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
   .head .left{display:grid;grid-template-columns:1fr;gap:10px}
   .head .filters{margin-top:0;grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+.catfield{width:100%;display:flex;justify-content:space-between;align-items:center;background:rgba(0,0,0,.25);border:1.5px solid rgba(255,255,255,.15);border-radius:12px;padding:10px 12px;color:#fff;font-size:15px;cursor:pointer;font-family:inherit}
+.ed-edit{font-size:12px;color:#93c5fd;font-weight:700}
+.acts button{cursor:pointer;font-weight:700;border-radius:12px;padding:10px 14px;font-family:inherit;font-size:14px}
+.acts .sec{background:rgba(148,163,184,.15);border:1.5px solid rgba(148,163,184,.6);color:#e2e8f0}
+.acts .nx{background:rgba(34,197,94,.18);border:1.5px solid rgba(34,197,94,.7);color:#86efac;box-shadow:none}
+.acts .del{background:rgba(248,113,113,.18);border:1.5px solid rgba(248,113,113,.6);color:#f87171}
 
 .ref{background:rgba(255,255,255,.12);border:none;border-radius:12px;padding:8px 12px;color:#fff;font-weight:700;cursor:pointer}
 .head{display:block;margin-bottom:12px}
@@ -287,7 +303,7 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
       if (row) this._apriModifica(row.dataset.nr);
     });
     // chiudi cliccando fuori dal popup
-    ['cfg','pag','ed','esito'].forEach((id) => g(id).addEventListener('click', (e) => { if (e.target.id === id) this._chiudi(id); }));
+    ['cfg','pag','ed','esito','catpop'].forEach((id) => g(id).addEventListener('click', (e) => { if (e.target.id === id) this._chiudi(id); }));
     g('t_scuro').onclick = () => this._tema({ mode: 'scuro' });
     g('t_chiaro').onclick = () => this._tema({ mode: 'chiaro' });
     g('c_bg').oninput = (e) => this._tema({ bg: e.target.value });
@@ -302,6 +318,9 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
     g('e_no').onclick = () => this._chiudi('ed');
     g('e_ok').onclick = () => this._salvaModifica();
     g('e_del').onclick = () => this._eliminaClick();
+    g('e_catbtn').onclick = () => this._apriCatPop();
+    g('cp_no').onclick = () => this._chiudi('catpop');
+    g('cp_add').onclick = () => this._aggiungiCatPop();
     g('e_sta').onchange = (e) => {
       if (e.target.value === 'Pagato') this._calSet('e_dp', this._oggiIso());
       else this._calSet('e_dp', '');
@@ -438,6 +457,36 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
   }
 
   // ---- popup generici ----
+  _apriCatPop() {
+    const r = this._root;
+    const attuale = r.getElementById('e_cat').value;
+    const lista = r.getElementById('cp_list');
+    lista.innerHTML = this._tutteCategorie().map((c) => `<button type="button" class="catb ${c === attuale ? 'sel' : ''}" style="--c:${this._colore(c)}" data-pc="${this._esc(c)}">${this._esc(c)}</button>`).join('');
+    lista.querySelectorAll('[data-pc]').forEach((b) => b.onclick = () => this._scegliCat(b.dataset.pc));
+    r.getElementById('cp_new').value = '';
+    this._apri('catpop');
+  }
+
+  _scegliCat(nome) {
+    const r = this._root;
+    r.getElementById('e_cat').value = nome;
+    const lbl = r.getElementById('e_catlbl');
+    lbl.textContent = nome;
+    lbl.style.color = this._colore(nome);
+    this._chiudi('catpop');
+  }
+
+  async _aggiungiCatPop() {
+    const v = this._root.getElementById('cp_new').value.trim();
+    if (!v) return;
+    try {
+      const res = await this._hass.callApi('POST', 'fatture/categorie/aggiungi', { nome: v });
+      this._extra = res.extra || [];
+      this._riempiFiltri();
+      this._scegliCat(v);
+    } catch (e) { alert('Errore: ' + this._dettaglio(e)); }
+  }
+
   _apri(id) {
     if (id === 'cfg') this._renderExtras();
     this._root.getElementById(id).classList.add('open');
@@ -571,6 +620,8 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
     this._disarm();
     const r = this._root;
     r.getElementById('e_cat').value = f.categoria || '';
+    r.getElementById('e_catlbl').textContent = f.categoria || '';
+    r.getElementById('e_catlbl').style.color = this._colore(f.categoria || '');
     r.getElementById('e_per').value = f.periodo || '';
     r.getElementById('e_imp').value = f.importo ?? '';
     r.getElementById('e_sta').value = f.stato === 'Pagato' ? 'Pagato' : 'Da Pagare';

@@ -1,4 +1,4 @@
-"""Integrazione Fatture (v1.0.22): API per leggere e pagare le fatture, e servizio della card."""
+"""Integrazione Fatture (v1.0.23): API per leggere e pagare le fatture, e servizio della card."""
 import base64
 import json
 import logging
@@ -41,7 +41,7 @@ def _togli_dal_json(nr):
     dati = _leggi_json()
     dati["fatture"] = [f for f in dati.get("fatture", []) if int(f.get("nr", -1)) != int(nr)]
     tmp = JSON_FILE.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(dati, ensure_ascii=False), encoding="utf-8")
+    tmp.write_text(json.dumps(dati, ensure_ascii=False, indent=2), encoding="utf-8")
     tmp.replace(JSON_FILE)
 
 
