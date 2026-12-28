@@ -1,5 +1,5 @@
-// Card Fatture (v1.0.23): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
-const CARD_VERSION = '1.0.23';
+// Card Fatture (v1.25): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
+const CARD_VERSION = '1.25';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const GIORNI = ['lu','ma','me','gi','ve','sa','do'];
 const FILTRI_KEY = 'fatture-card-filtri';
@@ -96,9 +96,9 @@ class FattureCardBg extends HTMLElement {
     <div class="err" id="wz_err"></div>
     <div class="nav wznav">
       <button class="sec" id="wz_back">Indietro</button>
+      <button class="sec" id="wz_x">Annulla</button>
       <button class="nx" id="wz_next">Avanti</button>
     </div>
-    <button class="sec wzx" id="wz_x">Annulla</button>
   </div>
 </div>
 
@@ -106,7 +106,7 @@ class FattureCardBg extends HTMLElement {
   <div class="box edbox">
     <h3>Modifica fattura</h3>
     <div class="edgrid">
-      <div class="ef"><label>Categoria</label><input id="e_cat" type="hidden"><button type="button" class="catfield" id="e_catbtn"><span id="e_catlbl"></span><span class="ed-edit">✎ Modifica</span></button></div>
+      <div class="ef"><label>Categoria</label><input id="e_cat" type="hidden"><button type="button" class="catb" id="e_catbtn" style="width:100%"><span id="e_catlbl"></span></button></div>
       <div class="ef"><label>Periodo</label><input id="e_per"></div>
       <div class="ef"><label>Importo (€)</label><input id="e_imp" type="text" inputmode="decimal"></div>
       <div class="ef"><label>Stato</label><select id="e_sta"><option value="Da Pagare">Da pagare</option><option value="Pagato">Pagato</option></select></div>
@@ -170,7 +170,7 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 @media (min-width:700px){
   .head{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
   .head .left{display:grid;grid-template-columns:1fr;gap:10px}
-  .head .filters{margin-top:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .head .filters{margin-top:0;grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 
 .catfield{width:100%;display:flex;justify-content:space-between;align-items:center;background:rgba(0,0,0,.25);border:1.5px solid rgba(255,255,255,.15);border-radius:12px;padding:10px 12px;color:#fff;font-size:15px;cursor:pointer;font-family:inherit}
@@ -181,12 +181,12 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 .acts .del{background:rgba(248,113,113,.18);border:1.5px solid rgba(248,113,113,.6);color:#f87171}
 
 .ref{background:rgba(255,255,255,.12);border:none;border-radius:12px;padding:8px 12px;color:#fff;font-weight:700;cursor:pointer}
-.head{display:block;margin-bottom:12px}
+.head{margin-bottom:12px}
 .left{display:grid;grid-template-columns:1fr;gap:8px;align-items:stretch;margin-bottom:6px}
 .left .pay{grid-column:1/-1;order:-1}
 .left .tot{grid-column:1;border:1.5px solid rgba(248,113,113,.45);border-radius:14px;padding:10px 14px;font-size:15px;font-weight:700;color:#f87171;background:rgba(248,113,113,.08)}
 .sbox{position:relative;grid-column:1/-1}
-.xclr{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:26px;height:26px;border-radius:50%;border:none;background:rgba(255,255,255,.22);color:#fff;font-size:16px;line-height:1;cursor:pointer;padding:0;display:none}
+.xclr{position:absolute;right:8px;top:0;bottom:0;margin:auto 0;width:26px;height:26px;border-radius:50%;border:none;background:rgba(255,255,255,.22);color:#fff;font-size:16px;line-height:1;cursor:pointer;padding:0;display:none}
 .sbox.on .xclr{display:block}
 .left .cerca{grid-column:1/-1;width:100%;box-sizing:border-box;padding-right:40px;padding:9px 10px;border-radius:12px;border:1.5px solid rgba(255,255,255,.15);background:rgba(0,0,0,.25);color:#fff;font-size:14px}
 .filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
@@ -472,7 +472,7 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
     r.getElementById('e_cat').value = nome;
     const lbl = r.getElementById('e_catlbl');
     lbl.textContent = nome;
-    lbl.style.color = this._colore(nome);
+    r.getElementById('e_catbtn').style.setProperty('--c', this._colore(nome));
     this._chiudi('catpop');
   }
 
@@ -621,7 +621,7 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
     const r = this._root;
     r.getElementById('e_cat').value = f.categoria || '';
     r.getElementById('e_catlbl').textContent = f.categoria || '';
-    r.getElementById('e_catlbl').style.color = this._colore(f.categoria || '');
+    r.getElementById('e_catbtn').style.setProperty('--c', this._colore(f.categoria || ''));
     r.getElementById('e_per').value = f.periodo || '';
     r.getElementById('e_imp').value = f.importo ?? '';
     r.getElementById('e_sta').value = f.stato === 'Pagato' ? 'Pagato' : 'Da Pagare';
