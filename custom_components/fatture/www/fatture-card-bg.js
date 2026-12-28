@@ -1,5 +1,5 @@
-// Card Fatture (v1.25): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
-const CARD_VERSION = '1.25';
+// Card Fatture (v1.26): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
+const CARD_VERSION = '1.26';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const GIORNI = ['lu','ma','me','gi','ve','sa','do'];
 const FILTRI_KEY = 'fatture-card-filtri';
@@ -47,8 +47,8 @@ class FattureCardBg extends HTMLElement {
     </div>
     <button class="ref" id="ref">Aggiorna</button>
   </div>
-  <button class="pay" id="nuova" style="width:100%;margin-bottom:12px">+ Nuova fattura</button>
   <div class="head">
+    <button class="pay" id="nuova">+ Nuova fattura</button>
     <div class="left">
       <div class="tot" id="tot"></div>
       <div class="sbox" id="sbox"><input class="cerca" id="q" type="search" placeholder="Cerca in tutte le fatture…"><button type="button" class="xclr" id="qx" title="Cancella">×</button></div>
@@ -169,8 +169,10 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 .chip{border-radius:999px}
 @media (min-width:700px){
   .head{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
-  .head .left{display:grid;grid-template-columns:1fr;gap:10px}
-  .head .filters{margin-top:0;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .head #nuova{grid-column:2;grid-row:1;order:0;margin:0}
+  .head .tot{grid-column:1;grid-row:1;order:0}
+  .head .sbox{grid-column:1;grid-row:2;order:0}
+  .head .filters{grid-column:2;grid-row:2;margin-top:0;grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
 .catfield{width:100%;display:flex;justify-content:space-between;align-items:center;background:rgba(0,0,0,.25);border:1.5px solid rgba(255,255,255,.15);border-radius:12px;padding:10px 12px;color:#fff;font-size:15px;cursor:pointer;font-family:inherit}
@@ -181,13 +183,19 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 .acts .del{background:rgba(248,113,113,.18);border:1.5px solid rgba(248,113,113,.6);color:#f87171}
 
 .ref{background:rgba(255,255,255,.12);border:none;border-radius:12px;padding:8px 12px;color:#fff;font-weight:700;cursor:pointer}
-.head{margin-bottom:12px}
+.head{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.head .left{display:contents}
+.head #nuova{order:0;width:100%;margin:0}
+.head .tot{order:1}
+.head .sbox{order:2}
+.head .filters{order:3}
 .left{display:grid;grid-template-columns:1fr;gap:8px;align-items:stretch;margin-bottom:6px}
 .left .pay{grid-column:1/-1;order:-1}
 .left .tot{grid-column:1;border:1.5px solid rgba(248,113,113,.45);border-radius:14px;padding:10px 14px;font-size:15px;font-weight:700;color:#f87171;background:rgba(248,113,113,.08)}
 .sbox{position:relative;grid-column:1/-1}
 .xclr{position:absolute;right:8px;top:0;bottom:0;margin:auto 0;width:26px;height:26px;border-radius:50%;border:none;background:rgba(255,255,255,.22);color:#fff;font-size:16px;line-height:1;cursor:pointer;padding:0;display:none}
 .sbox.on .xclr{display:block}
+.cerca::-webkit-search-cancel-button,.cerca::-webkit-search-decoration,.cerca::-webkit-search-results-button{-webkit-appearance:none;appearance:none;display:none}
 .left .cerca{grid-column:1/-1;width:100%;box-sizing:border-box;padding-right:40px;padding:9px 10px;border-radius:12px;border:1.5px solid rgba(255,255,255,.15);background:rgba(0,0,0,.25);color:#fff;font-size:14px}
 .filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}
 .filters select{width:100%;min-width:0;box-sizing:border-box;padding:9px 10px;border-radius:12px;border:1.5px solid rgba(255,255,255,.15);background:rgba(0,0,0,.25);color:#fff;font-size:14px}
