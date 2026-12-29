@@ -1,7 +1,9 @@
-"""Integrazione Fatture (v1.37): API per leggere e pagare le fatture, e servizio della card."""
+"""Integrazione Fatture (v1.39): API per leggere e pagare le fatture, e servizio della card.
+Categorie di base: quelle già usate nel file (installazioni esistenti); nuova installazione: nessuna."""
 import base64
 import json
 import logging
+import shutil
 import subprocess
 from datetime import date
 from pathlib import Path
@@ -11,11 +13,11 @@ from homeassistant.components.http import HomeAssistantView, StaticPathConfig
 
 BASE = Path("/config/fatture")
 SCRIPT = BASE / "fatture_scrivi.py"
+SCRIPT_SRC = Path(__file__).parent / "fatture_scrivi.py"
 JSON_FILE = BASE / "fatture.json"
 FILE_EXCEL = BASE / "Fatture.xlsm"
 CATEGORIE_FILE = BASE / "categorie.json"
 COLORI_EXTRA = ["#f87171","#34d399","#818cf8","#a3e635","#fdba74","#67e8f9","#c4b5fd","#fb7185","#86efac","#fde047","#94a3b8","#d946ef"]
-CAT_BASE = ["Luce","Gas","Acqua","Tari","Scuola Alessio","Scuola Andreas","Bollo Auto","Revisione Auto","Assicurazioni Auto","Lavori Auto"]
 COLORI_BASE = ["#a78bfa","#4ade80","#38bdf8","#2dd4bf","#fb923c","#60a5fa","#cbd5e1","#f472b6","#e879f9","#facc15"]
 CARD_DIR = Path(__file__).parent / "www"
 CARD_URL = "/fatture_card/fatture-card-bg.js"
@@ -84,6 +86,18 @@ def _maiuscola(testo):
     return testo[:1].upper() + testo[1:] if testo else testo
 
 
+def _categorie_base():
+    """Categorie di base: quelle già usate nel file, letto dallo script. Nuova installazione: nessuna."""
+    try:
+        res = subprocess.run(
+            ["python3", str(SCRIPT), "categorie", base64.b64encode(b"{}").decode()],
+            capture_output=True, text=True, timeout=60,
+        )
+        return json.loads(res.stdout.strip() or "[]")
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return []
+
+
 def _leggi_categorie():
     try:
         extra = json.loads(CATEGORIE_FILE.read_text(encoding="utf-8")).get("extra", [])
@@ -118,7 +132,8 @@ class CategorieView(HomeAssistantView):
     async def get(self, request):
         hass = request.app["hass"]
         extra = await hass.async_add_executor_job(_leggi_categorie)
-        return self.json({"extra": extra})
+        base = await hass.async_add_executor_job(_categorie_base)
+        return self.json({"base": base, "extra": extra})
 
 
 class CategorieAggiungiView(HomeAssistantView):
@@ -137,7 +152,7 @@ class CategorieAggiungiView(HomeAssistantView):
 
         def _aggiungi():
             extra = _leggi_categorie()
-            if not any(e.get("nome") == nome for e in extra) and nome not in CAT_BASE:
+            if not any(e.get("nome") == nome for e in extra) and nome not in _categorie_base():
                 extra.append({"nome": nome, "colore": _colore_libero(extra)})
                 _scrivi_categorie(extra)
             return extra
@@ -297,8 +312,19 @@ class ScaricaView(HomeAssistantView):
         )
 
 
+def _installa_script():
+    """Copia lo script in /config/fatture solo se è cambiato. Non tocca i dati (fatture.json, Excel, categorie)."""
+    BASE.mkdir(parents=True, exist_ok=True)
+    if SCRIPT_SRC.exists():
+        nuovo = SCRIPT_SRC.read_bytes()
+        if not SCRIPT.exists() or SCRIPT.read_bytes() != nuovo:
+            shutil.copyfile(SCRIPT_SRC, SCRIPT)
+            _LOGGER.info("Script Fatture aggiornato in %s", SCRIPT)
+
+
 async def async_setup(hass, config):
-    """Avvio: registra le API e la card."""
+    """Avvio: installa lo script, registra le API e la card."""
+    await hass.async_add_executor_job(_installa_script)
     await hass.http.async_register_static_paths(
         [StaticPathConfig(CARD_URL, str(CARD_DIR / "fatture-card-bg.js"), cache_headers=False)]
     )

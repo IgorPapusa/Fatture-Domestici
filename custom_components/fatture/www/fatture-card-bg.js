@@ -1,10 +1,9 @@
-// Card Fatture (v1.37): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
-const CARD_VERSION = '1.37';
+// Card Fatture (v1.39): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
+const CARD_VERSION = '1.39';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const GIORNI = ['lu','ma','me','gi','ve','sa','do'];
 const FILTRI_KEY = 'fatture-card-filtri';
 const TEMA_KEY = 'fatture-card-tema';
-const CAT_BASE = ['Luce','Gas','Acqua','Tari','Scuola Alessio','Scuola Andreas','Bollo Auto','Revisione Auto','Assicurazioni Auto','Lavori Auto'];
 const CAT_COLOR = {
   'Luce': '#a78bfa', 'Gas': '#4ade80', 'Acqua': '#38bdf8', 'Tari': '#2dd4bf',
   'Scuola Alessio': '#fb923c', 'Scuola Andreas': '#60a5fa', 'Bollo Auto': '#cbd5e1',
@@ -21,6 +20,7 @@ class FattureCardBg extends HTMLElement {
     this._calSempre = this._calSempre || {};
     this._calAperto = this._calAperto || null;
     this._extra = this._extra || [];
+    this._base = this._base || [];
     if (!this._root) {
       this._root = this.attachShadow({ mode: 'open' });
       this._root.innerHTML = this._html();
@@ -390,6 +390,7 @@ ha-card{min-height:calc(100vh - 110px);box-sizing:border-box}
       this._fatture = data.fatture || [];
       const cat = await this._hass.callApi('GET', 'fatture/categorie');
       this._extra = cat.extra || [];
+      this._base = cat.base || [];
       this._riempiFiltri();
       this._ripristinaFiltri();
       this._draw();
@@ -410,7 +411,7 @@ ha-card{min-height:calc(100vh - 110px);box-sizing:border-box}
 
   _tutteCategorie() {
     const dai = (this._fatture || []).map((f) => f.categoria).filter(Boolean);
-    return [...new Set([...CAT_BASE, ...this._extra.map((e) => e.nome), ...dai])];
+    return [...new Set([...this._base, ...this._extra.map((e) => e.nome), ...dai])];
   }
 
   _colore(cat) {
