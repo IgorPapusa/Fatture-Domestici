@@ -1,5 +1,5 @@
-// Card Fatture (v1.32): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
-const CARD_VERSION = '1.32';
+// Card Fatture (v1.33): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
+const CARD_VERSION = '1.33';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const GIORNI = ['lu','ma','me','gi','ve','sa','do'];
 const FILTRI_KEY = 'fatture-card-filtri';
@@ -61,7 +61,7 @@ class FattureCardBg extends HTMLElement {
       <select id="fmese" class="f-mese"></select>
       <select id="fanno" class="f-anno"></select>
     </div>
-    <div class="ordbox"><label for="ordine">Ordina per</label><select id="ordine"><option value="default">Da pagare: prossime scadenze · Pagate: più recenti</option><option value="nr">Numero (dal più recente)</option><option value="imp">Importo (dal più alto)</option><option value="cat">Categoria (A-Z)</option></select></div>
+    <div class="ordbox"><span class="ordicon" title="Ordina per" aria-label="Ordina per"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg></span><select id="ordine" aria-label="Ordina per"><option value="default">Da pagare: prossime scadenze · Pagate: più recenti</option><option value="nr">Numero (dal più recente)</option><option value="imp">Importo (dal più alto)</option><option value="cat">Categoria (A-Z)</option></select></div>
   </div>
   <div id="list"><div class="sub">Caricamento…</div></div>
 </ha-card>
@@ -209,6 +209,7 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 .ordbox{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin:4px 0 10px;font-size:12px;color:rgba(255,255,255,.65)}
 .ordbox select{padding:6px 10px;border-radius:10px;border:1.5px solid rgba(255,255,255,.15);background:#0a1e38;color:#fff;font-size:13px;color-scheme:dark}
 .ordbox select option{background:#0f2a4a;color:#fff}
+.ordicon{display:inline-flex;align-items:center;color:rgba(255,255,255,.75);flex:none}
 .numf{position:absolute;top:8px;left:12px;font-size:12px;font-weight:800;color:#fb923c}
 .row.done .numf{color:#4ade80}
 .row.urgent{animation:bordoPulse 1.2s ease-in-out infinite}
@@ -295,14 +296,14 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 .head .cerca,.head .cerca:focus,.head .cerca:not(:placeholder-shown){background:#06152a!important;color:#fff!important;color-scheme:dark}
 .head .cerca:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #06152a inset!important;-webkit-text-fill-color:#fff!important}
 @media (min-width:700px){
-  .head{display:grid;grid-template-columns:minmax(0,1fr) 200px 240px 200px 200px;column-gap:12px;row-gap:10px;align-items:center}
+  .head{display:grid;grid-template-columns:minmax(0,1fr) 200px 340px 200px 200px;column-gap:12px;row-gap:10px;align-items:center}
   .head .left{display:contents}
-  .head .tot{grid-column:1 / span 3;grid-row:1;order:0;height:36px;box-sizing:border-box;padding:0 12px;display:flex;align-items:center}
+  .head .tot{grid-column:1;grid-row:1;order:0;height:36px;box-sizing:border-box;padding:0 12px;display:flex;align-items:center}
   .head .sbox{grid-column:1;grid-row:2;order:0;display:flex;align-items:center}
   .head .cerca{flex:1;min-width:0;height:36px;box-sizing:border-box;padding:0 12px}
   .head #nuova{grid-column:2;grid-row:2;order:0;width:100%;max-width:200px;justify-self:center;height:36px;box-sizing:border-box;margin:0;padding:0 10px;font-size:14px}
-  .head .ordbox{grid-column:3;grid-row:2;order:0;margin:0;justify-content:flex-end;width:100%}
-  .head .ordbox select{width:100%;height:36px;box-sizing:border-box;max-width:none}
+  .head .ordbox{grid-column:3;grid-row:2;order:0;margin:0;justify-content:flex-start;width:100%;gap:8px}
+  .head .ordbox select{flex:1;min-width:0;height:36px;box-sizing:border-box;max-width:none;font-size:13px}
   .head .filters{display:contents;order:0;margin-top:0}
   .head #fcat{grid-column:4;grid-row:1}
   .head #fstato{grid-column:5;grid-row:1}
