@@ -1,5 +1,5 @@
-// Card Fatture (v1.31): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
-const CARD_VERSION = '1.31';
+// Card Fatture (v1.32): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
+const CARD_VERSION = '1.32';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const GIORNI = ['lu','ma','me','gi','ve','sa','do'];
 const FILTRI_KEY = 'fatture-card-filtri';
@@ -61,8 +61,8 @@ class FattureCardBg extends HTMLElement {
       <select id="fmese" class="f-mese"></select>
       <select id="fanno" class="f-anno"></select>
     </div>
+    <div class="ordbox"><label for="ordine">Ordina per</label><select id="ordine"><option value="default">Da pagare: prossime scadenze · Pagate: più recenti</option><option value="nr">Numero (dal più recente)</option><option value="imp">Importo (dal più alto)</option><option value="cat">Categoria (A-Z)</option></select></div>
   </div>
-  <div class="ordbox"><label for="ordine">Ordina per</label><select id="ordine"><option value="default">Da pagare: prossime scadenze · Pagate: più recenti</option><option value="nr">Numero (dal più recente)</option><option value="imp">Importo (dal più alto)</option><option value="cat">Categoria (A-Z)</option></select></div>
   <div id="list"><div class="sub">Caricamento…</div></div>
 </ha-card>
 
@@ -183,6 +183,7 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 .head .tot{order:1}
 .head .sbox{order:2}
 .head .filters{order:3}
+.head .ordbox{order:4}
 .left{display:grid;grid-template-columns:1fr;gap:8px;align-items:stretch;margin-bottom:6px}
 .left .pay{grid-column:1/-1;order:-1}
 .left .tot{grid-column:1;border:1.5px solid rgba(248,113,113,.45);border-radius:14px;padding:10px 14px;font-size:15px;font-weight:700;color:#f87171;background:rgba(248,113,113,.08)}
@@ -294,17 +295,19 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 .head .cerca,.head .cerca:focus,.head .cerca:not(:placeholder-shown){background:#06152a!important;color:#fff!important;color-scheme:dark}
 .head .cerca:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #06152a inset!important;-webkit-text-fill-color:#fff!important}
 @media (min-width:700px){
-  .head{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:12px;row-gap:10px;align-items:stretch}
+  .head{display:grid;grid-template-columns:minmax(0,1fr) 200px 240px 200px 200px;column-gap:12px;row-gap:10px;align-items:center}
   .head .left{display:contents}
-  .head .tot{grid-column:1;grid-row:1;order:0;height:36px;box-sizing:border-box;padding:0 12px;display:flex;align-items:center}
+  .head .tot{grid-column:1 / span 3;grid-row:1;order:0;height:36px;box-sizing:border-box;padding:0 12px;display:flex;align-items:center}
   .head .sbox{grid-column:1;grid-row:2;order:0;display:flex;align-items:center}
   .head .cerca{flex:1;min-width:0;height:36px;box-sizing:border-box;padding:0 12px}
   .head #nuova{grid-column:2;grid-row:2;order:0;width:100%;max-width:200px;justify-self:center;height:36px;box-sizing:border-box;margin:0;padding:0 10px;font-size:14px}
+  .head .ordbox{grid-column:3;grid-row:2;order:0;margin:0;justify-content:flex-end;width:100%}
+  .head .ordbox select{width:100%;height:36px;box-sizing:border-box;max-width:none}
   .head .filters{display:contents;order:0;margin-top:0}
-  .head #fcat{grid-column:3;grid-row:1}
-  .head #fstato{grid-column:4;grid-row:1}
-  .head #fmese{grid-column:3;grid-row:2}
-  .head #fanno{grid-column:4;grid-row:2}
+  .head #fcat{grid-column:4;grid-row:1}
+  .head #fstato{grid-column:5;grid-row:1}
+  .head #fmese{grid-column:4;grid-row:2}
+  .head #fanno{grid-column:5;grid-row:2}
   .head #fcat,.head #fstato,.head #fmese,.head #fanno{height:36px;box-sizing:border-box;padding:0 10px;width:100%;max-width:200px;justify-self:end}
 }
 `;
