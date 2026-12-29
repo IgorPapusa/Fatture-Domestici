@@ -1,5 +1,5 @@
-// Card Fatture (v1.28): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
-const CARD_VERSION = '1.28';
+// Card Fatture (v1.29): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
+const CARD_VERSION = '1.29';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const GIORNI = ['lu','ma','me','gi','ve','sa','do'];
 const FILTRI_KEY = 'fatture-card-filtri';
@@ -62,6 +62,7 @@ class FattureCardBg extends HTMLElement {
       <select id="fanno" class="f-anno"></select>
     </div>
   </div>
+  <div class="ordbox"><label for="ordine">Ordina per</label><select id="ordine"><option value="default">Da pagare: prossime scadenze · Pagate: più recenti</option><option value="nr">Numero (dal più recente)</option><option value="imp">Importo (dal più alto)</option><option value="cat">Categoria (A-Z)</option></select></div>
   <div id="list"><div class="sub">Caricamento…</div></div>
 </ha-card>
 
@@ -204,6 +205,8 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 #list .row:nth-child(odd){background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.01))}
 .row.done{opacity:.75;border-color:rgba(74,222,128,.35)}
 .dot{width:10px;height:10px;border-radius:50%;background:#fbbf24;flex:none}
+.ordbox{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin:4px 0 10px;font-size:12px;color:rgba(255,255,255,.65)}
+.ordbox select{padding:6px 10px;border-radius:10px;border:1.5px solid rgba(255,255,255,.15);background:rgba(0,0,0,.25);color:#fff;font-size:13px}
 .numf{position:absolute;top:8px;left:12px;font-size:12px;font-weight:800;color:#fb923c}
 .row.done .numf{color:#4ade80}
 .row.urgent{animation:bordoPulse 1.2s ease-in-out infinite}
@@ -288,12 +291,17 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 :host(.light) .calbox{background:#f1f5f9}
 :host(.light) .calday{color:#0f172a}
 @media (min-width:700px){
-  .head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);column-gap:12px;row-gap:10px;align-items:start}
+  .head{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:12px;row-gap:10px;align-items:stretch}
   .head .left{display:contents}
-  .head .tot{grid-column:1;grid-row:1;order:0}
-  .head .sbox{grid-column:1;grid-row:2;order:0}
-  .head #nuova{grid-column:2;grid-row:2;align-self:stretch;order:0;width:100%;margin:0;padding:9px 10px;font-size:14px}
-  .head .filters{grid-column:3;grid-row:1 / span 2;order:0;margin-top:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .head .tot{grid-column:1 / span 2;grid-row:1;order:0}
+  .head .sbox{grid-column:1;grid-row:2;order:0;display:flex;align-items:center}
+  .head .cerca{flex:1;min-width:0}
+  .head #nuova{grid-column:2;grid-row:2;order:0;width:100%;margin:0;padding:9px 10px;font-size:14px}
+  .head .filters{display:contents;order:0;margin-top:0}
+  .head #fcat{grid-column:3;grid-row:1}
+  .head #fstato{grid-column:4;grid-row:1}
+  .head #fmese{grid-column:3;grid-row:2}
+  .head #fanno{grid-column:4;grid-row:2}
 }
 `;
   }
@@ -308,6 +316,7 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
     g('q').addEventListener('input', () => { aggiornaX(); this._salvaFiltri(); this._draw(); });
     g('qx').onclick = () => { g('q').value = ''; aggiornaX(); this._salvaFiltri(); this._draw(); g('q').focus(); };
     ['fcat','fstato','fmese','fanno'].forEach((id) => g(id).addEventListener('change', () => { this._salvaFiltri(); this._draw(); }));
+    g('ordine').addEventListener('change', () => this._draw());
     g('list').addEventListener('click', (e) => {
       const mk = e.target.closest('button.mark');
       if (mk) { e.stopPropagation(); this._paga(mk.dataset.nr, mk.dataset.txt); return; }
@@ -448,13 +457,27 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
     });
   }
 
+  _ordina(arr) {
+    const tipo = this._root.getElementById('ordine')?.value || 'default';
+    const pagata = (f) => f.stato === 'Pagato';
+    return arr.sort((a, b) => {
+      if (tipo === 'nr') return Number(b.nr) - Number(a.nr);
+      if (tipo === 'imp') return Number(b.importo || 0) - Number(a.importo || 0);
+      if (tipo === 'cat') return String(a.categoria).localeCompare(String(b.categoria)) || String(a.scadenza).localeCompare(String(b.scadenza));
+      // predefinito: da pagare per scadenza crescente (prima le più vicine), poi pagate dalla più recente
+      if (pagata(a) !== pagata(b)) return pagata(a) - pagata(b);
+      if (!pagata(a)) return String(a.scadenza).localeCompare(String(b.scadenza));
+      return String(b.data_pagamento || '').localeCompare(String(a.data_pagamento || ''));
+    });
+  }
+
   _draw() {
     if (!this._fatture) return;
     const r = this._root;
     const daPagare = this._fatture.filter((f) => f.stato !== 'Pagato');
     const totale = daPagare.reduce((s, f) => s + Number(f.importo || 0), 0);
     r.getElementById('tot').textContent = 'Da pagare: ' + this._euro(totale) + ' · ' + daPagare.length + ' fatture';
-    const lista = this._filtrate().sort((a, b) => (a.stato === 'Pagato') - (b.stato === 'Pagato') || String(a.scadenza).localeCompare(String(b.scadenza)));
+    const lista = this._ordina(this._filtrate());
     const oggiMs = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); })();
     r.getElementById('list').innerHTML = lista.map((f) => {
       const pagata = f.stato === 'Pagato';
