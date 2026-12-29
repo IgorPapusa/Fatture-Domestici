@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
+Versione 1.40: colonna "M3 Consumati" (solo gas e acqua) in colonna L.
 Versione 1.38: azione "categorie" per le categorie già usate.
 Versione 1.37 per la distribuzione: crea il file Excel vuoto se manca; accetta .xlsm o .xlsx.
 Data pagamento vuota finché la fattura non è pagata; categoria con prima maiuscola.
@@ -41,6 +42,7 @@ COLONNE = {
     "Situazione": "situazione",
     "Stato Rimborso": "stato_rimborso",
     "Note": "note",
+    "M3 Consumati": "m3",
 }
 CAMPI_DATA = ("data_fattura", "scadenza", "data_pagamento")
 
@@ -119,6 +121,16 @@ def prossimo_nr(ws, col_nr):
     return max(nums) + 1 if nums else 1
 
 
+def assicura_colonna_m3(ws, col):
+    """Se il file non ha la colonna M3 Consumati, la mette in L (vuota nei file esistenti)."""
+    if "M3 Consumati" in col:
+        return col
+    if ws.cell(row=RIGA_INTESTAZIONI, column=12).value in (None, ""):
+        ws.cell(row=RIGA_INTESTAZIONI, column=12, value="M3 Consumati")
+        col["M3 Consumati"] = 12
+    return col
+
+
 def scrivi(ws, riga, dati, col):
     # come la macro del file: se è Pagato e non c'è la data, metti oggi
     if dati.get("stato") == "Pagato" and not dati.get("data_pagamento"):
@@ -135,8 +147,8 @@ def scrivi(ws, riga, dati, col):
             v = v[:1].upper() + v[1:]
         if campo in CAMPI_DATA:
             v = to_date(v)
-        elif campo == "importo":
-            v = float(v) if v not in (None, "") else None
+        elif campo in ("importo", "m3"):
+            v = float(str(v).replace(",", ".")) if v not in (None, "") else None
         elif campo == "nr":
             v = numero(v)
         ws.cell(row=riga, column=col[nome], value=v)
@@ -173,7 +185,7 @@ def esporta_json():
             elif campo in CAMPI_DATA:
                 d = to_date(v)
                 rec[campo] = d.isoformat() if d else None
-            elif campo == "importo":
+            elif campo in ("importo", "m3"):
                 rec[campo] = float(v) if isinstance(v, (int, float)) else None
             else:
                 rec[campo] = str(v) if v is not None else ""
@@ -230,6 +242,7 @@ def main():
     ws = wb[SHEET]
     col = mappa_colonne(ws)
     col_nr = col["Nr"]
+    col = assicura_colonna_m3(ws, col)
 
     if azione == "add":
         nr = prossimo_nr(ws, col_nr)

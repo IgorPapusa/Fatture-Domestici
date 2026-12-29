@@ -1,5 +1,5 @@
-// Card Fatture (v1.39): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
-const CARD_VERSION = '1.39';
+// Card Fatture (v1.40): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
+const CARD_VERSION = '1.40';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const GIORNI = ['lu','ma','me','gi','ve','sa','do'];
 const FILTRI_KEY = 'fatture-card-filtri';
@@ -110,6 +110,7 @@ class FattureCardBg extends HTMLElement {
       <div class="ef"><label>Categoria</label><input id="e_cat" type="hidden"><button type="button" class="catb" id="e_catbtn" style="width:100%"><span id="e_catlbl"></span></button></div>
       <div class="ef"><label>Periodo</label><input id="e_per"></div>
       <div class="ef"><label>Importo (€)</label><input id="e_imp" type="text" inputmode="decimal"></div>
+      <div class="ef" id="e_m3_box"><label>Consumo (m³)</label><input id="e_m3" type="text" inputmode="decimal"></div>
       <div class="ef"><label>Stato</label><select id="e_sta"><option value="Da Pagare">Da pagare</option><option value="Pagato">Pagato</option></select></div>
       <div class="ef full"><label>Scadenza</label><div id="cal_e_sca"></div></div>
       <div class="ef full"><label>Data pagamento</label><div id="cal_e_dp"></div></div>
@@ -186,7 +187,7 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 .head .ordbox{order:4}
 .left{display:grid;grid-template-columns:1fr;gap:8px;align-items:stretch;margin-bottom:6px}
 .left .pay{grid-column:1/-1;order:-1}
-.left .tot{grid-column:1;border:1.5px solid rgba(248,113,113,.45);border-radius:14px;padding:10px 14px;font-size:15px;font-weight:700;color:#f87171;background:rgba(248,113,113,.08)}
+.left .tot{grid-column:1;border:1.5px solid rgba(248,113,113,.45);border-radius:12px;padding:10px 14px;font-size:15px;font-weight:700;color:#f87171;background:rgba(248,113,113,.08)}
 .sbox{position:relative;grid-column:1/-1}
 .xclr{position:absolute;right:8px;top:0;bottom:0;margin:auto 0;width:26px;height:26px;border-radius:50%;border:none;background:rgba(255,255,255,.22);color:#fff;font-size:16px;line-height:1;cursor:pointer;padding:0;display:none}
 .sbox.on .xclr{display:block}
@@ -515,7 +516,7 @@ ha-card{min-height:calc(100vh - 110px);box-sizing:border-box}
       const scMs = f.scadenza ? new Date(String(f.scadenza).slice(0, 10) + 'T00:00:00').getTime() : NaN;
       const urgente = !pagata && !isNaN(scMs) && (scMs - oggiMs) / 86400000 < 2;
       const col = this._colore(f.categoria);
-      const sub = `scad. ${this._esc(f.scadenza)}` + (pagata ? ` · pagata ${this._esc(f.data_pagamento)}` : '') + (f.note ? ` · ${this._esc(f.note)}` : '');
+      const sub = `scad. ${this._esc(f.scadenza)}` + (f.m3 != null ? ` · ${this._esc(String(f.m3).replace('.', ','))} m³` : '') + (pagata ? ` · pagata ${this._esc(f.data_pagamento)}` : '') + (f.note ? ` · ${this._esc(f.note)}` : '');
       const btn = pagata ? '<span class="paidtag">Pagato</span>' : `<button class="mark" data-nr="${this._esc(f.nr)}" data-txt="${this._esc(f.categoria)} ${this._esc(f.periodo)}">Segna pagata</button>`;
       return `<div class="row ${pagata ? 'done' : ''} ${urgente ? 'urgent' : ''}" data-nr="${this._esc(f.nr)}">
         <div class="numf">#${this._esc(f.nr)}</div>
@@ -693,6 +694,9 @@ ha-card{min-height:calc(100vh - 110px);box-sizing:border-box}
     r.getElementById('e_catbtn').style.setProperty('--c', this._colore(f.categoria || ''));
     r.getElementById('e_per').value = f.periodo || '';
     r.getElementById('e_imp').value = f.importo ?? '';
+    const cons = this._isConsumo(f.categoria);
+    r.getElementById('e_m3_box').style.display = cons ? '' : 'none';
+    r.getElementById('e_m3').value = f.m3 ?? '';
     r.getElementById('e_sta').value = f.stato === 'Pagato' ? 'Pagato' : 'Da Pagare';
     r.getElementById('e_note').value = f.note || '';
     this._calAperto = null;
@@ -711,6 +715,7 @@ ha-card{min-height:calc(100vh - 110px);box-sizing:border-box}
       periodo: r.getElementById('e_per').value.trim(),
       importo: Number(String(r.getElementById('e_imp').value || '0').replace(',', '.')),
       scadenza: this._calGet('e_sca'),
+      m3: this._isConsumo(r.getElementById('e_cat').value) && r.getElementById('e_m3').value.trim() !== '' ? Number(r.getElementById('e_m3').value.trim().replace(',', '.')) : null,
       stato: r.getElementById('e_sta').value,
       data_pagamento: (r.getElementById('e_sta').value === 'Pagato' ? (this._calGet('e_dp') || this._oggiIso()) : null),
       note: r.getElementById('e_note').value.trim(),
@@ -754,6 +759,9 @@ ha-card{min-height:calc(100vh - 110px);box-sizing:border-box}
     } catch (e) { alert('Errore: ' + this._dettaglio(e)); }
   }
 
+  // ---- consumi (m³) ----
+  _isConsumo(cat) { const c = String(cat || '').trim().toLowerCase(); return c === 'gas' || c === 'acqua'; }
+
   // ---- inserimento a passi ----
   _wzApri() {
     this._wz = { step: 0, dati: { stato: 'Da Pagare', note: '', periodo: '' } };
@@ -763,14 +771,17 @@ ha-card{min-height:calc(100vh - 110px);box-sizing:border-box}
   }
 
   _wzPasso() {
-    return [
-      { t: 'Categoria', q: 'Di che fattura si tratta?' },
-      { t: 'Periodo', q: 'Per quale periodo?' },
-      { t: 'Data fattura', q: 'Quando è stata emessa?' },
-      { t: 'Scadenza', q: 'Quando scade?' },
-      { t: 'Importo', q: 'Quanto importo?' },
-      { t: 'Stato', q: 'Come la segno?' },
+    const cat = this._wz ? this._wz.dati.categoria : '';
+    const p = [
+      { k: 'cat', t: 'Categoria', q: 'Di che fattura si tratta?' },
+      { k: 'per', t: 'Periodo', q: 'Per quale periodo?' },
+      { k: 'dfat', t: 'Data fattura', q: 'Quando è stata emessa?' },
+      { k: 'scad', t: 'Scadenza', q: 'Quando scade?' },
+      { k: 'imp', t: 'Importo', q: 'Quanto importo?' },
     ];
+    if (this._isConsumo(cat)) p.push({ k: 'm3', t: 'Consumo', q: 'Quanti m³ hai consumato?' });
+    p.push({ k: 'stato', t: 'Stato', q: 'Come la segno?' });
+    return p;
   }
 
   _wzRender() {
@@ -778,6 +789,7 @@ ha-card{min-height:calc(100vh - 110px);box-sizing:border-box}
     const w = this._wz;
     const passi = this._wzPasso();
     const n = passi.length;
+    const kk = passi[w.step].k;
     r.getElementById('wz_bar').innerHTML = passi.map((_, i) => `<div class="${i <= w.step ? 'on' : ''}"></div>`).join('');
     r.getElementById('wz_t').textContent = `Nuova fattura · ${w.step + 1}/${n} · ${passi[w.step].t}`;
     r.getElementById('wz_q').textContent = passi[w.step].q;
@@ -788,7 +800,7 @@ ha-card{min-height:calc(100vh - 110px);box-sizing:border-box}
     const extra = r.getElementById('wz_extra');
     extra.innerHTML = '';
 
-    if (w.step === 0) {
+    if (kk === 'cat') {
       body.innerHTML = `<div class="cats">${this._tutteCategorie().map((c) =>
         `<button type="button" class="catb ${w.dati.categoria === c ? 'sel' : ''}" style="--c:${this._colore(c)}" data-cat="${this._esc(c)}">${this._esc(c)}</button>`).join('')}</div>
         <div class="addcat"><input id="wz_newcat" placeholder="Nuova tipologia…"><button type="button" class="addbtn" id="wz_addcat">+ Aggiungi</button></div>`;
@@ -805,7 +817,7 @@ ha-card{min-height:calc(100vh - 110px);box-sizing:border-box}
         }).catch((e) => { alert('Errore: ' + this._dettaglio(e)); });
         return;
       };
-    } else if (w.step === 1) {
+    } else if (kk === 'per') {
       const tipi = ['Mensile','Bimestrale','Trimestrale','Semestrale','Annuale','Biennale'];
       body.innerHTML = `<div class="opz">${tipi.map((t) => `<button type="button" data-t="${t}">${t}</button>`).join('')}</div>
         <label>Periodo</label><input id="wz_in" value="${this._esc(w.dati.periodo)}" placeholder="es. Nov 2026 oppure Dic 2026-Nov 2028">`;
@@ -814,14 +826,16 @@ ha-card{min-height:calc(100vh - 110px);box-sizing:border-box}
         inp.value = inp.value.trim() ? `${b.dataset.t} · ${inp.value.trim()}` : b.dataset.t;
         w.dati.periodo = inp.value;
       });
-    } else if (w.step === 2) {
+    } else if (kk === 'dfat') {
       body.innerHTML = '<div id="wz_cal"></div>';
       this._calInit('wz_fat', w.dati.data_fattura || this._oggiIso(), 'wz_cal', true);
-    } else if (w.step === 3) {
+    } else if (kk === 'scad') {
       body.innerHTML = '<div id="wz_cal"></div>';
       this._calInit('wz_sca', w.dati.scadenza || this._oggiIso(30), 'wz_cal', true);
-    } else if (w.step === 4) {
+    } else if (kk === 'imp') {
       body.innerHTML = `<label>Importo in euro</label><input id="wz_in" type="text" inputmode="decimal" placeholder="0,00" value="${this._esc(w.dati.importo ?? '')}">`;
+    } else if (kk === 'm3') {
+      body.innerHTML = `<label>Metri cubi consumati (m³)</label><input id="wz_in" type="text" inputmode="decimal" placeholder="0,00" value="${this._esc(w.dati.m3 ?? '')}">`;
     } else {
       body.innerHTML = `<div class="opz"><button type="button" data-s="Da Pagare" class="${w.dati.stato !== 'Pagato' ? 'sel' : ''}">Da pagare</button><button type="button" data-s="Pagato" class="${w.dati.stato === 'Pagato' ? 'sel' : ''}">Pagata oggi</button></div>`;
       body.querySelectorAll('[data-s]').forEach((b) => b.onclick = () => { w.dati.stato = b.dataset.s; this._wzRender(); });
@@ -836,12 +850,14 @@ ha-card{min-height:calc(100vh - 110px);box-sizing:border-box}
 
   _wzSalva() {
     const w = this._wz, r = this._root, passi = this._wzPasso();
+    const k = passi[w.step].k;
     const sel = (id) => { const e = r.getElementById(id); return e ? e.value.trim() : null; };
-    if (w.step === 1) { const v = sel('wz_in'); if (v !== null) w.dati.periodo = v; }
-    if (w.step === 2) w.dati.data_fattura = this._calGet('wz_fat');
-    if (w.step === 3) w.dati.scadenza = this._calGet('wz_sca');
-    if (w.step === 4) w.dati.importo = sel('wz_in');
-    if (w.step === 5) w.dati.note = sel('wz_in') || '';
+    if (k === 'per') { const v = sel('wz_in'); if (v !== null) w.dati.periodo = v; }
+    if (k === 'dfat') w.dati.data_fattura = this._calGet('wz_fat');
+    if (k === 'scad') w.dati.scadenza = this._calGet('wz_sca');
+    if (k === 'imp') w.dati.importo = sel('wz_in');
+    if (k === 'm3') { const v = sel('wz_in'); if (v !== null) w.dati.m3 = v; }
+    if (k === 'stato') w.dati.note = sel('wz_in') || '';
     return passi;
   }
 
@@ -851,16 +867,19 @@ ha-card{min-height:calc(100vh - 110px);box-sizing:border-box}
     const w = this._wz;
     this._wzSalva();
     const d = w.dati;
-    if (w.step === 0 && !d.categoria) return this._wzErr('Scegli una tipologia');
-    if (w.step === 1 && !d.periodo) return this._wzErr('Scrivi il periodo');
-    if (w.step === 2 && !d.data_fattura) return this._wzErr('Scegli la data della fattura');
-    if (w.step === 3 && !d.scadenza) return this._wzErr('Scegli la scadenza');
-    if (w.step === 4 && !(Number(String(d.importo || '0').replace(',', '.')) > 0)) return this._wzErr('Scrivi un importo valido');
+    const kk = this._wzPasso()[w.step].k;
+    if (kk === 'cat' && !d.categoria) return this._wzErr('Scegli una tipologia');
+    if (kk === 'per' && !d.periodo) return this._wzErr('Scrivi il periodo');
+    if (kk === 'dfat' && !d.data_fattura) return this._wzErr('Scegli la data della fattura');
+    if (kk === 'scad' && !d.scadenza) return this._wzErr('Scegli la scadenza');
+    if (kk === 'imp' && !(Number(String(d.importo || '0').replace(',', '.')) > 0)) return this._wzErr('Scrivi un importo valido');
+    if (kk === 'm3' && (d.m3 === undefined || d.m3 === null || d.m3 === '' || isNaN(Number(String(d.m3).replace(',', '.'))))) return this._wzErr('Scrivi i metri cubi consumati');
     if (w.step < this._wzPasso().length - 1) { w.step++; return this._wzRender(); }
     const importo = Number(String(d.importo).replace(',', '.'));
     const pagata = d.stato === 'Pagato';
     const record = {
       categoria: d.categoria, periodo: d.periodo, importo,
+      m3: this._isConsumo(d.categoria) && d.m3 !== undefined && d.m3 !== '' ? Number(String(d.m3).replace(',', '.')) : null,
       data_fattura: d.data_fattura, scadenza: d.scadenza,
       stato: pagata ? 'Pagato' : 'Da Pagare',
       data_pagamento: pagata ? this._oggiIso() : null,

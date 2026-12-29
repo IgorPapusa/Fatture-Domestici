@@ -1,10 +1,9 @@
 {
   "domain": "fatture",
   "name": "Fatture",
-  "codeowners": ["@IgorPapusa"],
-  "documentation": "https://github.com/IgorPapusa/Fatture-Domestici",
-  "issue_tracker": "https://github.com/IgorPapusa/Fatture-Domestici/issues",
+  "codeowners": [],
+  "documentation": "",
   "iot_class": "local_polling",
   "requirements": [],
-  "version": "1.39"
+  "version": "1.40"
 }
