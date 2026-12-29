@@ -1,5 +1,5 @@
-// Card Fatture (v1.33): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
-const CARD_VERSION = '1.33';
+// Card Fatture (v1.34): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
+const CARD_VERSION = '1.34';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const GIORNI = ['lu','ma','me','gi','ve','sa','do'];
 const FILTRI_KEY = 'fatture-card-filtri';
@@ -246,6 +246,9 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 .cfgrow input[type=color]{width:56px;height:34px;padding:0;border:none;background:none;cursor:pointer}
 /* calendario scuro in stile Ordini */
 .calbox{background:#0a1e38;border:1.5px solid rgba(255,255,255,.12);border-radius:16px;padding:10px}
+#ed .box{max-width:620px}
+.ef.full{position:relative}
+.ef.full .calbox{position:absolute;left:0;right:0;top:100%;margin-top:6px;z-index:30;box-shadow:0 12px 30px rgba(0,0,0,.55)}
 .calhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .calhead b{font-size:15px;color:#fff}
 .calnav{background:rgba(255,255,255,.1);border:none;border-radius:10px;width:34px;height:34px;color:#fff;font-size:18px;cursor:pointer}
@@ -311,6 +314,12 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
   .head #fanno{grid-column:5;grid-row:2}
   .head #fcat,.head #fstato,.head #fmese,.head #fanno{height:36px;box-sizing:border-box;padding:0 10px;width:100%;max-width:200px;justify-self:end}
 }
+/* ordinamento: icona dentro la casella, stessa altezza dei filtri */
+@media (max-width:699px){ha-card{min-height:100vh;box-sizing:border-box}}
+.ordbox{position:relative;display:block;margin:0 0 8px}
+.ordbox .ordicon{position:absolute;left:10px;top:50%;transform:translateY(-50%);pointer-events:none;color:rgba(255,255,255,.8);z-index:1}
+.ordbox select{width:100%;height:36px;box-sizing:border-box;padding:0 10px 0 34px;border-radius:10px;font-size:13px}
+
 `;
   }
 
@@ -324,7 +333,7 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
     g('q').addEventListener('input', () => { aggiornaX(); this._salvaFiltri(); this._draw(); });
     g('qx').onclick = () => { g('q').value = ''; aggiornaX(); this._salvaFiltri(); this._draw(); g('q').focus(); };
     ['fcat','fstato','fmese','fanno'].forEach((id) => g(id).addEventListener('change', () => { this._salvaFiltri(); this._draw(); }));
-    g('ordine').addEventListener('change', () => this._draw());
+    g('ordine').addEventListener('change', () => { this._salvaFiltri(); this._draw(); });
     g('list').addEventListener('click', (e) => {
       const mk = e.target.closest('button.mark');
       if (mk) { e.stopPropagation(); this._paga(mk.dataset.nr, mk.dataset.txt); return; }
@@ -357,6 +366,11 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
     g('es_ok').onclick = () => this._chiudi('esito');
     // calendari: navigazione e scelta del giorno
     r.addEventListener('click', (e) => {
+      if (this._calAperto && !e.target.closest('.calbox') && !e.target.closest('[data-copen]')) {
+        const chiuso = this._calAperto;
+        this._calAperto = null;
+        this._calRender(chiuso);
+      }
       const op = e.target.closest('[data-copen]');
       if (op) { this._calToggle(op.dataset.copen); return; }
       const nav = e.target.closest('[data-cnav]');
@@ -424,23 +438,29 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
   }
 
   _salvaFiltri() {
-    const g = (id) => this._root.getElementById(id).value;
-    try { localStorage.setItem(FILTRI_KEY, JSON.stringify({ q: g('q'), fcat: g('fcat'), fstato: g('fstato'), fmese: g('fmese'), fanno: g('fanno') })); } catch (e) {}
+    const g = (id) => { const el = this._root.getElementById(id); return el ? el.value : ''; };
+    try { localStorage.setItem(FILTRI_KEY, JSON.stringify({ q: g('q'), fcat: g('fcat'), fstato: g('fstato'), fmese: g('fmese'), fanno: g('fanno'), ordine: g('ordine') })); } catch (e) {}
   }
 
   _ripristinaFiltri() {
-    try {
-      const f = JSON.parse(localStorage.getItem(FILTRI_KEY) || 'null');
-      if (!f) return;
-      const r = this._root;
-      r.getElementById('q').value = f.q || '';
-      r.getElementById('sbox').classList.toggle('on', !!f.q);
-      ['fcat','fstato','fmese','fanno'].forEach((id) => {
-        const sel = r.getElementById(id);
-        const v = f[id] || '';
-        sel.value = Array.from(sel.options).some((o) => o.value === v) ? v : '';
-      });
-    } catch (e) {}
+    let f = null;
+    try { f = JSON.parse(localStorage.getItem(FILTRI_KEY) || 'null'); } catch (e) { return; }
+    if (!f) return;
+    const r = this._root;
+    const imposta = (id, v) => {
+      const el = r.getElementById(id);
+      if (!el) return;
+      if (el.tagName === 'SELECT') {
+        const ok = Array.from(el.options).some((o) => o.value === (v || ''));
+        el.value = ok ? (v || '') : (el.options[0] ? el.options[0].value : '');
+      } else {
+        el.value = v || '';
+      }
+    };
+    imposta('q', f.q);
+    const sb = r.getElementById('sbox');
+    if (sb) sb.classList.toggle('on', !!f.q);
+    ['fcat', 'fstato', 'fmese', 'fanno', 'ordine'].forEach((id) => imposta(id, f[id]));
   }
 
   _filtrate() {
