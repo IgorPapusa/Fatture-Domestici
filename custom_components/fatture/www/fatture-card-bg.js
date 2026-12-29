@@ -1,5 +1,5 @@
-// Card Fatture (v1.29): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
-const CARD_VERSION = '1.29';
+// Card Fatture (v1.30): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
+const CARD_VERSION = '1.30';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const GIORNI = ['lu','ma','me','gi','ve','sa','do'];
 const FILTRI_KEY = 'fatture-card-filtri';
@@ -206,7 +206,8 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 .row.done{opacity:.75;border-color:rgba(74,222,128,.35)}
 .dot{width:10px;height:10px;border-radius:50%;background:#fbbf24;flex:none}
 .ordbox{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin:4px 0 10px;font-size:12px;color:rgba(255,255,255,.65)}
-.ordbox select{padding:6px 10px;border-radius:10px;border:1.5px solid rgba(255,255,255,.15);background:rgba(0,0,0,.25);color:#fff;font-size:13px}
+.ordbox select{padding:6px 10px;border-radius:10px;border:1.5px solid rgba(255,255,255,.15);background:#0a1e38;color:#fff;font-size:13px;color-scheme:dark}
+.ordbox select option{background:#0f2a4a;color:#fff}
 .numf{position:absolute;top:8px;left:12px;font-size:12px;font-weight:800;color:#fb923c}
 .row.done .numf{color:#4ade80}
 .row.urgent{animation:bordoPulse 1.2s ease-in-out infinite}
@@ -293,15 +294,16 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 @media (min-width:700px){
   .head{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:12px;row-gap:10px;align-items:stretch}
   .head .left{display:contents}
-  .head .tot{grid-column:1 / span 2;grid-row:1;order:0}
+  .head .tot{grid-column:1;grid-row:1;order:0;height:36px;box-sizing:border-box;padding:0 12px;display:flex;align-items:center}
   .head .sbox{grid-column:1;grid-row:2;order:0;display:flex;align-items:center}
-  .head .cerca{flex:1;min-width:0}
-  .head #nuova{grid-column:2;grid-row:2;order:0;width:100%;margin:0;padding:9px 10px;font-size:14px}
+  .head .cerca{flex:1;min-width:0;height:36px;box-sizing:border-box;padding:0 12px}
+  .head #nuova{grid-column:2;grid-row:2;order:0;width:100%;height:36px;box-sizing:border-box;margin:0;padding:0 10px;font-size:14px}
   .head .filters{display:contents;order:0;margin-top:0}
   .head #fcat{grid-column:3;grid-row:1}
   .head #fstato{grid-column:4;grid-row:1}
   .head #fmese{grid-column:3;grid-row:2}
   .head #fanno{grid-column:4;grid-row:2}
+  .head #fcat,.head #fstato,.head #fmese,.head #fanno{height:36px;box-sizing:border-box;padding:0 10px}
 }
 `;
   }
