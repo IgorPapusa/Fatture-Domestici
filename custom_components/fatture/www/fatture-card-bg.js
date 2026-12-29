@@ -1,5 +1,5 @@
-// Card Fatture (v1.34): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
-const CARD_VERSION = '1.34';
+// Card Fatture (v1.35): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
+const CARD_VERSION = '1.35';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const GIORNI = ['lu','ma','me','gi','ve','sa','do'];
 const FILTRI_KEY = 'fatture-card-filtri';
@@ -247,8 +247,9 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 /* calendario scuro in stile Ordini */
 .calbox{background:#0a1e38;border:1.5px solid rgba(255,255,255,.12);border-radius:16px;padding:10px}
 #ed .box{max-width:620px}
+#wz .box{max-width:640px}
 .ef.full{position:relative}
-.ef.full .calbox{position:absolute;left:0;right:0;top:100%;margin-top:6px;z-index:30;box-shadow:0 12px 30px rgba(0,0,0,.55)}
+.ef.full .calbox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,92vw);margin:0;z-index:60;box-shadow:0 16px 40px rgba(0,0,0,.6)}
 .calhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 .calhead b{font-size:15px;color:#fff}
 .calnav{background:rgba(255,255,255,.1);border:none;border-radius:10px;width:34px;height:34px;color:#fff;font-size:18px;cursor:pointer}
@@ -299,7 +300,7 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 .head .cerca,.head .cerca:focus,.head .cerca:not(:placeholder-shown){background:#06152a!important;color:#fff!important;color-scheme:dark}
 .head .cerca:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #06152a inset!important;-webkit-text-fill-color:#fff!important}
 @media (min-width:700px){
-  .head{display:grid;grid-template-columns:minmax(0,1fr) 200px 340px 200px 200px;column-gap:12px;row-gap:10px;align-items:center}
+  .head{display:grid;grid-template-columns:760px 180px 420px 180px 180px;justify-content:space-between;column-gap:12px;row-gap:10px;align-items:center}
   .head .left{display:contents}
   .head .tot{grid-column:1;grid-row:1;order:0;height:36px;box-sizing:border-box;padding:0 12px;display:flex;align-items:center}
   .head .sbox{grid-column:1;grid-row:2;order:0;display:flex;align-items:center}
@@ -315,7 +316,7 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
   .head #fcat,.head #fstato,.head #fmese,.head #fanno{height:36px;box-sizing:border-box;padding:0 10px;width:100%;max-width:200px;justify-self:end}
 }
 /* ordinamento: icona dentro la casella, stessa altezza dei filtri */
-@media (max-width:699px){ha-card{min-height:100vh;box-sizing:border-box}}
+ha-card{min-height:calc(100vh - 110px);box-sizing:border-box}
 .ordbox{position:relative;display:block;margin:0 0 8px}
 .ordbox .ordicon{position:absolute;left:10px;top:50%;transform:translateY(-50%);pointer-events:none;color:rgba(255,255,255,.8);z-index:1}
 .ordbox select{width:100%;height:36px;box-sizing:border-box;padding:0 10px 0 34px;border-radius:10px;font-size:13px}
