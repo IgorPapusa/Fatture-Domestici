@@ -1,5 +1,5 @@
-// Card Fatture (v1.36): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
-const CARD_VERSION = '1.36';
+// Card Fatture (v1.37): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
+const CARD_VERSION = '1.37';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const GIORNI = ['lu','ma','me','gi','ve','sa','do'];
 const FILTRI_KEY = 'fatture-card-filtri';
@@ -299,8 +299,8 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 :host(.light) .calday{color:#0f172a}
 .head .cerca,.head .cerca:focus,.head .cerca:not(:placeholder-shown){background:#06152a!important;color:#fff!important;color-scheme:dark}
 .head .cerca:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #06152a inset!important;-webkit-text-fill-color:#fff!important}
-@media (min-width:700px){
-  .head{display:grid;grid-template-columns:760px 180px minmax(0,1fr) 420px 180px 180px;justify-content:start;column-gap:12px;row-gap:10px;align-items:center}
+@container (min-width:1000px){
+  .head{display:grid;grid-template-columns:minmax(160px,760px) minmax(170px,200px) minmax(0,1fr) minmax(220px,420px) minmax(150px,200px) minmax(150px,200px);justify-content:start;column-gap:12px;row-gap:10px;align-items:center}
   .head .left{display:contents}
   .head .tot{grid-column:1;grid-row:1;order:0;height:36px;box-sizing:border-box;padding:0 12px;display:flex;align-items:center}
   .head .sbox{grid-column:1;grid-row:2;order:0;display:flex;align-items:center}
@@ -317,6 +317,7 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 }
 /* ordinamento: icona dentro la casella, stessa altezza dei filtri */
 ha-card{min-height:calc(100vh - 110px);box-sizing:border-box}
+:host{display:block;container-type:inline-size}
 .ordbox{position:relative;display:block;margin:0 0 8px}
 .ordbox .ordicon{position:absolute;left:10px;top:50%;transform:translateY(-50%);pointer-events:none;color:rgba(255,255,255,.8);z-index:1}
 .ordbox select{width:100%;height:36px;box-sizing:border-box;padding:0 10px 0 34px;border-radius:10px;font-size:13px}

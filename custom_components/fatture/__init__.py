@@ -1,4 +1,4 @@
-"""Integrazione Fatture (v1.0.23): API per leggere e pagare le fatture, e servizio della card."""
+"""Integrazione Fatture (v1.37): API per leggere e pagare le fatture, e servizio della card."""
 import base64
 import json
 import logging
@@ -78,11 +78,18 @@ async def _registra_risorsa(hass):
         _LOGGER.exception("Impossibile registrare la card Fatture in Lovelace")
 
 
+def _maiuscola(testo):
+    """Prima lettera maiuscola, il resto invariato."""
+    testo = str(testo).strip()
+    return testo[:1].upper() + testo[1:] if testo else testo
+
+
 def _leggi_categorie():
     try:
-        return json.loads(CATEGORIE_FILE.read_text(encoding="utf-8")).get("extra", [])
+        extra = json.loads(CATEGORIE_FILE.read_text(encoding="utf-8")).get("extra", [])
     except (OSError, ValueError):
         return []
+    return [dict(e, nome=_maiuscola(e.get("nome", ""))) for e in extra]
 
 
 def _scrivi_categorie(extra):
@@ -124,7 +131,7 @@ class CategorieAggiungiView(HomeAssistantView):
     async def post(self, request):
         hass = request.app["hass"]
         body = await request.json()
-        nome = str(body.get("nome", "")).strip()
+        nome = _maiuscola(body.get("nome", ""))
         if not nome:
             return self.json({"ok": False, "errore": "Nome mancante"}, status_code=400)
 
