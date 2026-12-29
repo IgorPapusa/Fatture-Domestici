@@ -1,5 +1,5 @@
-// Card Fatture (v1.35): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
-const CARD_VERSION = '1.35';
+// Card Fatture (v1.36): lista fatture, filtri, ricerca su tutte, calendario scuro, inserimento a passi, conferma pagamento con nota.
+const CARD_VERSION = '1.36';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const GIORNI = ['lu','ma','me','gi','ve','sa','do'];
 const FILTRI_KEY = 'fatture-card-filtri';
@@ -210,7 +210,7 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 .ordbox select{padding:6px 10px;border-radius:10px;border:1.5px solid rgba(255,255,255,.15);background:#0a1e38;color:#fff;font-size:13px;color-scheme:dark}
 .ordbox select option{background:#0f2a4a;color:#fff}
 .ordicon{display:inline-flex;align-items:center;color:rgba(255,255,255,.75);flex:none}
-.numf{position:absolute;top:8px;left:12px;font-size:12px;font-weight:800;color:#fb923c}
+.numf{position:absolute;top:9px;left:13px;font-size:15px;font-weight:800;color:#fb923c}
 .row.done .numf{color:#4ade80}
 .row.urgent{animation:bordoPulse 1.2s ease-in-out infinite}
 @keyframes bordoPulse{0%,100%{border-color:rgba(251,146,60,.45);box-shadow:0 0 0 0 rgba(251,146,60,0)}50%{border-color:#fb923c;box-shadow:0 0 12px 2px rgba(251,146,60,.7)}}
@@ -300,19 +300,19 @@ ha-card{padding:16px;background:var(--cbg,linear-gradient(160deg,#0f2a4a,#0a1e38
 .head .cerca,.head .cerca:focus,.head .cerca:not(:placeholder-shown){background:#06152a!important;color:#fff!important;color-scheme:dark}
 .head .cerca:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #06152a inset!important;-webkit-text-fill-color:#fff!important}
 @media (min-width:700px){
-  .head{display:grid;grid-template-columns:760px 180px 420px 180px 180px;justify-content:space-between;column-gap:12px;row-gap:10px;align-items:center}
+  .head{display:grid;grid-template-columns:760px 180px minmax(0,1fr) 420px 180px 180px;justify-content:start;column-gap:12px;row-gap:10px;align-items:center}
   .head .left{display:contents}
   .head .tot{grid-column:1;grid-row:1;order:0;height:36px;box-sizing:border-box;padding:0 12px;display:flex;align-items:center}
   .head .sbox{grid-column:1;grid-row:2;order:0;display:flex;align-items:center}
   .head .cerca{flex:1;min-width:0;height:36px;box-sizing:border-box;padding:0 12px}
   .head #nuova{grid-column:2;grid-row:2;order:0;width:100%;max-width:200px;justify-self:center;height:36px;box-sizing:border-box;margin:0;padding:0 10px;font-size:14px}
-  .head .ordbox{grid-column:3;grid-row:2;order:0;margin:0;justify-content:flex-start;width:100%;gap:8px}
+  .head .ordbox{grid-column:4;grid-row:2;order:0;margin:0;justify-content:flex-start;width:100%;gap:8px}
   .head .ordbox select{flex:1;min-width:0;height:36px;box-sizing:border-box;max-width:none;font-size:13px}
   .head .filters{display:contents;order:0;margin-top:0}
-  .head #fcat{grid-column:4;grid-row:1}
-  .head #fstato{grid-column:5;grid-row:1}
-  .head #fmese{grid-column:4;grid-row:2}
-  .head #fanno{grid-column:5;grid-row:2}
+  .head #fcat{grid-column:5;grid-row:1}
+  .head #fstato{grid-column:6;grid-row:1}
+  .head #fmese{grid-column:5;grid-row:2}
+  .head #fanno{grid-column:6;grid-row:2}
   .head #fcat,.head #fstato,.head #fmese,.head #fanno{height:36px;box-sizing:border-box;padding:0 10px;width:100%;max-width:200px;justify-self:end}
 }
 /* ordinamento: icona dentro la casella, stessa altezza dei filtri */
